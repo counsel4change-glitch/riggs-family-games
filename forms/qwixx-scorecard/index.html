@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwixx Scorecard</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Qwixx">
+<meta name="theme-color" content="#C9B6F2">
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card-bg: #ffffff;
+    --text: #2b2b2b;
+    --muted: #6b6b6b;
+    --border: #d8d3c6;
+    --blue: #2f6fb0;
+    --blue-bg: #eaf2fa;
+    --green: #4e9a3a;
+    --green-bg: #eef7ea;
+    --orange: #e08a1e;
+    --orange-bg: #fdf1e0;
+    --red: #cf3d3d;
+    --red-bg: #fbeaea;
+    --box-unchecked: #ffffff;
+    --box-locked-out: #e4e0d5;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --bg: #1b1a17;
+      --card-bg: #24221f;
+      --text: #ececec;
+      --muted: #a3a09a;
+      --border: #3a372f;
+      --blue-bg: #1c2b3a;
+      --green-bg: #1c2f1a;
+      --orange-bg: #3a2a12;
+      --red-bg: #3a1c1c;
+      --box-unchecked: #2f2d29;
+      --box-locked-out: #171613;
+      --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a17;
+    --card-bg: #24221f;
+    --text: #ececec;
+    --muted: #a3a09a;
+    --border: #3a372f;
+    --blue-bg: #1c2b3a;
+    --green-bg: #1c2f1a;
+    --orange-bg: #3a2a12;
+    --red-bg: #3a1c1c;
+    --box-unchecked: #2f2d29;
+    --box-locked-out: #171613;
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 16px;
+  }
+  .card {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin: 0 0 4px 0;
+    text-align: center;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 18px;
+  }
+  .name-section {
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  #playerName {
+    width: 100%;
+    max-width: 320px;
+    padding: 10px 14px;
+    font-size: 1rem;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: var(--box-unchecked);
+    color: var(--text);
+    text-align: center;
+    font-weight: 600;
+  }
+  #playerName:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+  .row-wrap {
+    margin-bottom: 10px;
+    border-radius: 10px;
+    overflow-x: auto;
+    padding: 8px 8px;
+  }
+  .row-wrap.blue { background: var(--blue-bg); }
+  .row-wrap.green { background: var(--green-bg); }
+  .row-wrap.orange { background: var(--orange-bg); }
+  .row-wrap.red { background: var(--red-bg); }
+
+  .row-inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: max-content;
+  }
+  .row-label {
+    width: 14px;
+    height: 32px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-right: 4px;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0;
+  }
+  .row-label.blue { background: var(--blue); }
+  .row-label.green { background: var(--green); }
+  .row-label.orange { background: var(--orange); }
+  .row-label.red { background: var(--red); }
+  .row-label.closed {
+    width: 30px;
+    background: #555 !important;
+    font-size: 0.9rem;
+  }
+  .row-wrap.row-closed {
+    opacity: 0.6;
+  }
+  .close-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-align: center;
+    margin: -4px 0 4px 0;
+  }
+
+  .box {
+    width: 30px;
+    height: 32px;
+    min-width: 30px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    background: var(--box-unchecked);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text);
+    transition: background 0.1s, transform 0.05s;
+  }
+  .box:active { transform: scale(0.94); }
+  .box.checked.blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .box.checked.green { background: var(--green); color: #fff; border-color: var(--green); }
+  .box.checked.orange { background: var(--orange); color: #fff; border-color: var(--orange); }
+  .box.checked.red { background: var(--red); color: #fff; border-color: var(--red); }
+  .box.lockedout {
+    background: var(--box-locked-out);
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .lock {
+    width: 34px;
+    height: 32px;
+    min-width: 34px;
+    border-radius: 6px;
+    border: 2px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-left: 4px;
+    flex-shrink: 0;
+  }
+  .lock.disabled { opacity: 0.35; cursor: not-allowed; }
+  .lock.checked.blue { background: var(--blue); border-color: var(--blue); }
+  .lock.checked.green { background: var(--green); border-color: var(--green); }
+  .lock.checked.orange { background: var(--orange); border-color: var(--orange); }
+  .lock.checked.red { background: var(--red); border-color: var(--red); }
+
+  .row-score {
+    margin-left: 8px;
+    font-weight: 700;
+    min-width: 34px;
+    text-align: center;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+
+  .penalty-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 18px 0 10px 0;
+  }
+  .redo-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 0 10px 0;
+  }
+  .penalty-label {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .penalty-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .penalty-box.checked {
+    background: #888;
+    color: #fff;
+    border-color: #888;
+  }
+
+  .points-ref {
+    margin-top: 18px;
+    border-top: 2px solid var(--border);
+    padding-top: 12px;
+  }
+  .points-ref-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .points-ref-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .points-ref-cell {
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 2px;
+    font-size: 0.75rem;
+  }
+  .points-ref-cell.active {
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .points-ref-cell .xn { color: var(--muted); display: block; font-size: 0.7rem; }
+  .points-ref-cell.active .xn { color: var(--bg); opacity: 0.7; }
+
+  .totals {
+    margin-top: 16px;
+    border-top: 2px solid var(--border);
+    padding-top: 14px;
+  }
+  .totals table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .totals td {
+    padding: 5px 4px;
+  }
+  .totals td.label { color: var(--muted); }
+  .totals td.val { text-align: right; font-weight: 700; }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+  }
+  .grand-row td {
+    border-top: 2px solid var(--border);
+    padding-top: 10px;
+    font-size: 1.15rem;
+  }
+  .grand-row td.val { color: var(--text); }
+
+  .reset-btn {
+    display: block;
+    margin: 0 auto;
+    background: none;
+    border: 2px solid var(--border);
+    color: var(--muted);
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .reset-btn:active { transform: scale(0.97); }
+  .reset-btn.primary {
+    border-color: var(--blue);
+    color: var(--blue);
+    font-weight: 700;
+  }
+  .button-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .button-row .reset-btn { margin: 0; }
+
+  .history-section {
+    margin-top: 20px;
+    border-top: 2px solid var(--border);
+    padding-top: 12px;
+  }
+  .history-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .history-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 6px 0 2px 0;
+  }
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+  }
+  .history-item .hi-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .history-item .hi-name {
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-item .hi-date {
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .history-item .hi-score {
+    font-weight: 700;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .history-item .hi-delete {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0 4px;
+  }
+  .back { display:block; text-align:center; font-size:0.85rem; color:var(--muted); margin:0 auto 10px; }
+  .box.needfive { border-style: dashed; }
+  .rule-note { text-align:center; color:var(--muted); font-size:0.75rem; margin:-8px 0 12px; }
+  .print-btn { border-color: var(--border); }
+  @media print {
+    @page { size: letter portrait; margin: 0.5in; }
+    :root, :root[data-theme="dark"] {
+      --bg:#fff; --card-bg:#fff; --text:#000; --muted:#444; --border:#999;
+      --blue-bg:#eaf2fa; --green-bg:#eef7ea; --orange-bg:#fdf1e0; --red-bg:#fbeaea;
+      --box-unchecked:#fff; --box-locked-out:#eee;
+    }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { padding:0; background:#fff; }
+    .card { box-shadow:none; max-width:none; padding:0; }
+    .back, .subtitle, .button-row, .history-section, .rule-note { display:none !important; }
+    h1 { font-size:22pt; margin-bottom:10px; }
+    #playerName { border:none; border-bottom:2px solid #000; border-radius:0; max-width:4in; }
+    #playerName::placeholder { color:#666; }
+    .row-wrap { overflow:visible; padding:8px; margin-bottom:8px; break-inside:avoid; }
+    .row-inner { min-width:0; gap:5px; }
+    .box { width:0.48in; height:0.48in; min-width:0.48in; font-size:13pt; }
+    .lock { width:0.5in; height:0.48in; min-width:0.5in; }
+    .row-label { height:0.48in; }
+    .penalty-box { width:0.36in; height:0.36in; }
+    .totals { break-inside:avoid; }
+    .totals td { padding:6px 4px; font-size:12pt; }
+    .totals td.val { min-width:1in; border-bottom:1px solid #999; }
+    .card, .points-ref, .totals { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <a class="back" href="../../">&larr; Riggs Family Games</a>
+  <h1>Qwixx Scorecard</h1>
+  <div class="subtitle">Tap numbers to check them off — scores update automatically</div>
+
+  <div class="name-section">
+    <input type="text" id="playerName" placeholder="Player name (optional)" maxlength="40">
+  </div>
+
+  <div class="rule-note">You need 5 marks in a row before you can mark its last number and lock it.</div>
+
+  <div id="rows"></div>
+
+  <div class="penalty-section">
+    <span class="penalty-label">Penalties (−5 each):</span>
+    <div id="penalties" style="display:flex; gap:6px;"></div>
+  </div>
+
+  <div class="redo-section">
+    <span class="penalty-label">Redo (one per player):</span>
+    <div class="penalty-box" id="redoBox"></div>
+  </div>
+
+  <div class="points-ref">
+    <div class="points-ref-title">Points conversion table</div>
+    <div class="points-ref-grid" id="pointsRef"></div>
+  </div>
+
+  <div class="totals">
+    <table>
+      <tr><td class="label"><span class="swatch" style="background:var(--red)"></span>Red</td><td class="val" id="scoreRed">0</td></tr>
+      <tr><td class="label"><span class="swatch" style="background:var(--orange)"></span>Yellow</td><td class="val" id="scoreOrange">0</td></tr>
+      <tr><td class="label"><span class="swatch" style="background:var(--green)"></span>Green</td><td class="val" id="scoreGreen">0</td></tr>
+      <tr><td class="label"><span class="swatch" style="background:var(--blue)"></span>Blue</td><td class="val" id="scoreBlue">0</td></tr>
+      <tr><td class="label">Penalties</td><td class="val" id="scorePenalty">0</td></tr>
+      <tr class="grand-row"><td class="label">TOTAL</td><td class="val" id="scoreTotal">0</td></tr>
+    </table>
+  </div>
+
+  <div class="button-row">
+    <button class="reset-btn" id="saveBtn">Save this game</button>
+    <button class="reset-btn" id="resetBtn">Reset scorecard</button>
+    <button class="reset-btn print-btn" id="printBtn" onclick="window.print()">Print</button>
+  </div>
+
+  <div class="history-section">
+    <div class="history-title">Saved games</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<script>
+const POINTS = [0,1,3,6,10,15,21,28,36,45,55,66,78];
+
+const ROWS = [
+  { key: 'red',    color: 'red',    order: 'asc'  },
+  { key: 'orange', color: 'orange', order: 'asc'  },
+  { key: 'green',  color: 'green',  order: 'desc' },
+  { key: 'blue',   color: 'blue',   order: 'desc' },
+];
+
+function makeValues(order) {
+  return order === 'asc'
+    ? [2,3,4,5,6,7,8,9,10,11,12]
+    : [12,11,10,9,8,7,6,5,4,3,2];
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveHistory(arr) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
+  } catch (e) {
+    // storage unavailable
+  }
+}
+
+function currentScores() {
+  const scores = {};
+  ROWS.forEach(r => { scores[r.key] = POINTS[checkedCount(r.key)]; });
+  const penaltyTotal = penalties.filter(Boolean).length * -5;
+  const total = scores.red + scores.orange + scores.green + scores.blue + penaltyTotal;
+  return { scores, penaltyTotal, total };
+}
+
+function saveCurrentGame() {
+  const { scores, penaltyTotal, total } = currentScores();
+  const history = loadHistory();
+  history.unshift({
+    name: playerName.trim() || 'Unnamed player',
+    date: new Date().toISOString(),
+    red: scores.red, orange: scores.orange, green: scores.green, blue: scores.blue,
+    penalty: penaltyTotal,
+    total
+  });
+  saveHistory(history.slice(0, 50)); // keep the most recent 50
+  renderHistory();
+}
+
+function renderHistory() {
+  const listEl = document.getElementById('historyList');
+  const history = loadHistory();
+  listEl.innerHTML = '';
+  if (history.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'history-empty';
+    empty.textContent = 'No saved games yet.';
+    listEl.appendChild(empty);
+    return;
+  }
+  history.forEach((g, i) => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const main = document.createElement('div');
+    main.className = 'hi-main';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'hi-name';
+    nameEl.textContent = g.name;
+    const dateEl = document.createElement('div');
+    dateEl.className = 'hi-date';
+    const d = new Date(g.date);
+    dateEl.textContent = isNaN(d) ? '' :
+      d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) +
+      ' · R' + g.red + ' Y' + g.orange + ' G' + g.green + ' B' + g.blue + ' P' + g.penalty;
+    main.appendChild(nameEl);
+    main.appendChild(dateEl);
+
+    const scoreEl = document.createElement('div');
+    scoreEl.className = 'hi-score';
+    scoreEl.textContent = g.total;
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'hi-delete';
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', () => {
+      const h = loadHistory();
+      h.splice(i, 1);
+      saveHistory(h);
+      renderHistory();
+    });
+
+    item.appendChild(main);
+    item.appendChild(scoreEl);
+    item.appendChild(delBtn);
+    listEl.appendChild(item);
+  });
+}
+
+let state = {};
+ROWS.forEach(r => {
+  state[r.key] = { checked: Array(11).fill(false), lock: false, closed: false };
+});
+let penalties = [false, false, false, false];
+let redoUsed = false;
+let playerName = '';
+
+const STORAGE_KEY = 'qwixx-scorecard-state';
+const HISTORY_KEY = 'qwixx-scorecard-history';
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, penalties, redoUsed, playerName }));
+  } catch (e) {
+    // storage unavailable — game still works, just won't persist
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && saved.state && saved.penalties) {
+      ROWS.forEach(r => {
+        if (saved.state[r.key]) state[r.key] = saved.state[r.key];
+      });
+      penalties = saved.penalties;
+      redoUsed = !!saved.redoUsed;
+      playerName = saved.playerName || '';
+    }
+  } catch (e) {
+    // ignore corrupt or missing data
+  }
+}
+
+function frontierIndex(rowKey) {
+  // highest index (position) that is checked; -1 if none
+  const arr = state[rowKey].checked;
+  let max = -1;
+  for (let i = 0; i < arr.length; i++) if (arr[i]) max = i;
+  return max;
+}
+
+function checkedCount(rowKey) {
+  const s = state[rowKey];
+  return s.checked.filter(Boolean).length + (s.lock ? 1 : 0);
+}
+
+function render() {
+  const rowsEl = document.getElementById('rows');
+  rowsEl.innerHTML = '';
+
+  ROWS.forEach(r => {
+    const values = makeValues(r.order);
+    const s = state[r.key];
+    const frontier = frontierIndex(r.key);
+    const lastIdxConst = 10;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'row-wrap ' + r.color + (s.closed ? ' row-closed' : '');
+
+    const inner = document.createElement('div');
+    inner.className = 'row-inner';
+
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.className = 'row-label ' + r.color + (s.closed ? ' closed' : '');
+    label.title = s.closed
+      ? 'Row closed — tap to reopen'
+      : 'Mark closed (another player closed this color)';
+    label.textContent = s.closed ? '🔒' : '';
+    label.addEventListener('click', () => {
+      s.closed = !s.closed;
+      render();
+    });
+    inner.appendChild(label);
+
+    values.forEach((val, idx) => {
+      const box = document.createElement('div');
+      box.className = 'box ' + r.color;
+      const isChecked = s.checked[idx];
+      box.textContent = isChecked ? '✕' : val;
+      const lockedOut = !isChecked && idx < frontier;
+      if (isChecked) box.classList.add('checked');
+      if (lockedOut || s.lock || s.closed) box.classList.add('lockedout');
+      if (idx === lastIdxConst && !isChecked && s.checked.filter(Boolean).length < 5) box.classList.add('needfive');
+      if (isChecked) box.classList.remove('lockedout');
+
+      box.addEventListener('click', () => {
+        if (s.closed) return; // row manually closed — no changes allowed
+        if (isChecked) {
+          // allow unchecking only the frontier (rightmost checked box),
+          // even if that box is the last one and already auto-locked
+          if (idx === frontier) {
+            s.checked[idx] = false;
+            if (idx === lastIdxConst) s.lock = false;
+            render();
+          }
+        } else {
+          if (s.lock) return; // row is locked, no new checks allowed
+          if (idx >= frontier) {
+            if (idx === lastIdxConst && s.checked.filter(Boolean).length < 5) {
+              alert('You need at least 5 marks in this row before you can mark the last number and lock it.');
+              return;
+            }
+            s.checked[idx] = true;
+            if (idx === lastIdxConst) s.lock = true;
+            render();
+          }
+        }
+      });
+      inner.appendChild(box);
+    });
+
+    // lock box — locked (unavailable) until the last number is checked;
+    // it checks itself automatically once that box is checked
+    const lockEl = document.createElement('div');
+    lockEl.className = 'lock ' + r.color;
+    lockEl.textContent = '🔒';
+    const lastChecked = s.checked[lastIdxConst];
+    if (s.lock) lockEl.classList.add('checked');
+    if (!lastChecked) lockEl.classList.add('disabled');
+    inner.appendChild(lockEl);
+
+    wrap.appendChild(inner);
+
+    if (s.closed) {
+      const closedNote = document.createElement('div');
+      closedNote.className = 'close-label';
+      closedNote.textContent = 'Closed by another player — no more checks allowed';
+      wrap.appendChild(closedNote);
+    }
+
+    rowsEl.appendChild(wrap);
+  });
+
+  // penalties
+  const penEl = document.getElementById('penalties');
+  penEl.innerHTML = '';
+  penalties.forEach((p, i) => {
+    const b = document.createElement('div');
+    b.className = 'penalty-box' + (p ? ' checked' : '');
+    b.textContent = p ? '✕' : '';
+    b.addEventListener('click', () => {
+      penalties[i] = !penalties[i];
+      render();
+    });
+    penEl.appendChild(b);
+  });
+
+  // redo
+  const redoEl = document.getElementById('redoBox');
+  redoEl.className = 'penalty-box' + (redoUsed ? ' checked' : '');
+  redoEl.textContent = redoUsed ? '✕' : '';
+  redoEl.onclick = () => {
+    redoUsed = !redoUsed;
+    render();
+  };
+
+  // points reference table
+  const refEl = document.getElementById('pointsRef');
+  if (!refEl.dataset.built) {
+    refEl.innerHTML = '';
+    for (let n = 1; n <= 12; n++) {
+      const cell = document.createElement('div');
+      cell.className = 'points-ref-cell';
+      cell.id = 'ref-' + n;
+      cell.innerHTML = '<span class="xn">' + n + 'x</span>' + POINTS[n];
+      refEl.appendChild(cell);
+    }
+    refEl.dataset.built = '1';
+  }
+  // clear then mark counts currently in use across any row
+  for (let n = 1; n <= 12; n++) {
+    document.getElementById('ref-' + n).classList.remove('active');
+  }
+  ROWS.forEach(r => {
+    const c = checkedCount(r.key);
+    if (c > 0) document.getElementById('ref-' + c).classList.add('active');
+  });
+
+  // totals
+  const scores = {};
+  ROWS.forEach(r => { scores[r.key] = POINTS[checkedCount(r.key)]; });
+  document.getElementById('scoreRed').textContent = scores.red;
+  document.getElementById('scoreOrange').textContent = scores.orange;
+  document.getElementById('scoreGreen').textContent = scores.green;
+  document.getElementById('scoreBlue').textContent = scores.blue;
+  const penaltyTotal = penalties.filter(Boolean).length * -5;
+  document.getElementById('scorePenalty').textContent = penaltyTotal;
+  const grand = scores.red + scores.orange + scores.green + scores.blue + penaltyTotal;
+  document.getElementById('scoreTotal').textContent = grand;
+
+  saveState();
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  ROWS.forEach(r => { state[r.key] = { checked: Array(11).fill(false), lock: false, closed: false }; });
+  penalties = [false, false, false, false];
+  redoUsed = false;
+  playerName = '';
+  document.getElementById('playerName').value = '';
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  render();
+});
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  saveCurrentGame();
+});
+
+document.getElementById('playerName').addEventListener('input', (e) => {
+  playerName = e.target.value;
+  saveState();
+});
+
+loadState();
+document.getElementById('playerName').value = playerName;
+renderHistory();
+render();
+</script>
+</body>
+</html>

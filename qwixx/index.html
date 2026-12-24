@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Qwixx</title>
+<meta name="build" content="2026-12-12-qx6">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Qwixx">
+<style>
+
+  :root {
+    --bg: #f4f1ea;
+    --card-bg: #ffffff;
+    --text: #2b2b2b;
+    --muted: #6b6b6b;
+    --border: #d8d3c6;
+    --blue: #2f6fb0;
+    --blue-bg: #eaf2fa;
+    --green: #4e9a3a;
+    --green-bg: #eef7ea;
+    --orange: #e08a1e;
+    --orange-bg: #fdf1e0;
+    --red: #cf3d3d;
+    --red-bg: #fbeaea;
+    --box-unchecked: #ffffff;
+    --box-locked-out: #e4e0d5;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+    --turn-bg: #fff3c4;
+    --turn-text: #1f1f1f;
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --bg: #1b1a17;
+      --card-bg: #24221f;
+      --text: #ececec;
+      --muted: #a3a09a;
+      --border: #3a372f;
+      --blue-bg: #1c2b3a;
+      --green-bg: #1c2f1a;
+      --orange-bg: #3a2a12;
+      --red-bg: #3a1c1c;
+      --box-unchecked: #2f2d29;
+      --box-locked-out: #171613;
+      --shadow: 0 1px 3px rgba(0,0,0,0.4);
+      --turn-bg: #4a3e12;
+      --turn-text: #ffffff;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1a17;
+    --card-bg: #24221f;
+    --text: #ececec;
+    --muted: #a3a09a;
+    --border: #3a372f;
+    --blue-bg: #1c2b3a;
+    --green-bg: #1c2f1a;
+    --orange-bg: #3a2a12;
+    --red-bg: #3a1c1c;
+    --box-unchecked: #2f2d29;
+    --box-locked-out: #171613;
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    --turn-bg: #4a3e12;
+    --turn-text: #ffffff;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 16px;
+  }
+  .card {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin: 0 0 4px 0;
+    text-align: center;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 18px;
+  }
+  .name-section {
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  #playerName {
+    width: 100%;
+    max-width: 320px;
+    padding: 10px 14px;
+    font-size: 1rem;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: var(--box-unchecked);
+    color: var(--text);
+    text-align: center;
+    font-weight: 600;
+  }
+  #playerName:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+  .row-wrap {
+    margin-bottom: 10px;
+    border-radius: 10px;
+    overflow-x: auto;
+    padding: 8px 8px;
+  }
+  .row-wrap.blue { background: var(--blue-bg); }
+  .row-wrap.green { background: var(--green-bg); }
+  .row-wrap.orange { background: var(--orange-bg); }
+  .row-wrap.red { background: var(--red-bg); }
+
+  .row-inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: max-content;
+  }
+  .row-label {
+    width: 14px;
+    height: 32px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-right: 4px;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0;
+  }
+  .row-label.blue { background: var(--blue); }
+  .row-label.green { background: var(--green); }
+  .row-label.orange { background: var(--orange); }
+  .row-label.red { background: var(--red); }
+  .row-label.closed {
+    width: 30px;
+    background: #555 !important;
+    font-size: 0.9rem;
+  }
+  .row-wrap.row-closed {
+    opacity: 0.6;
+  }
+  .close-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-align: center;
+    margin: -4px 0 4px 0;
+  }
+
+  .box {
+    width: 30px;
+    height: 32px;
+    min-width: 30px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    background: var(--box-unchecked);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text);
+    transition: background 0.1s, transform 0.05s;
+  }
+  .box:active { transform: scale(0.94); }
+  .box.checked.blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .box.checked.green { background: var(--green); color: #fff; border-color: var(--green); }
+  .box.checked.orange { background: var(--orange); color: #fff; border-color: var(--orange); }
+  .box.checked.red { background: var(--red); color: #fff; border-color: var(--red); }
+  .box.lockedout {
+    background: var(--box-locked-out);
+    color: var(--muted);
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .lock {
+    width: 34px;
+    height: 32px;
+    min-width: 34px;
+    border-radius: 6px;
+    border: 2px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-left: 4px;
+    flex-shrink: 0;
+  }
+  .lock.disabled { opacity: 0.35; cursor: not-allowed; }
+  .lock.checked.blue { background: var(--blue); border-color: var(--blue); }
+  .lock.checked.green { background: var(--green); border-color: var(--green); }
+  .lock.checked.orange { background: var(--orange); border-color: var(--orange); }
+  .lock.checked.red { background: var(--red); border-color: var(--red); }
+
+  .row-score {
+    margin-left: 8px;
+    font-weight: 700;
+    min-width: 34px;
+    text-align: center;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+
+  .penalty-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 18px 0 10px 0;
+  }
+  .redo-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 0 10px 0;
+  }
+  .penalty-label {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .penalty-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .penalty-box.checked {
+    background: #888;
+    color: #fff;
+    border-color: #888;
+  }
+
+  .points-ref {
+    margin-top: 18px;
+    border-top: 2px solid var(--border);
+    padding-top: 12px;
+  }
+  .points-ref-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .points-ref-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .points-ref-cell {
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 2px;
+    font-size: 0.75rem;
+  }
+  .points-ref-cell.active {
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .points-ref-cell .xn { color: var(--muted); display: block; font-size: 0.7rem; }
+  .points-ref-cell.active .xn { color: var(--bg); opacity: 0.7; }
+
+  .totals {
+    margin-top: 16px;
+    border-top: 2px solid var(--border);
+    padding-top: 14px;
+  }
+  .totals table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .totals td {
+    padding: 5px 4px;
+  }
+  .totals td.label { color: var(--muted); }
+  .totals td.val { text-align: right; font-weight: 700; }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+  }
+  .grand-row td {
+    border-top: 2px solid var(--border);
+    padding-top: 10px;
+    font-size: 1.15rem;
+  }
+  .grand-row td.val { color: var(--text); }
+
+  .reset-btn {
+    display: block;
+    margin: 0 auto;
+    background: none;
+    border: 2px solid var(--border);
+    color: var(--muted);
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .reset-btn:active { transform: scale(0.97); }
+  .reset-btn.primary {
+    border-color: var(--blue);
+    color: var(--blue);
+    font-weight: 700;
+  }
+  .button-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .button-row .reset-btn { margin: 0; }
+
+  .history-section {
+    margin-top: 20px;
+    border-top: 2px solid var(--border);
+    padding-top: 12px;
+  }
+  .history-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .history-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 6px 0 2px 0;
+  }
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+  }
+  .history-item .hi-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .history-item .hi-name {
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-item .hi-date {
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .history-item .hi-score {
+    font-weight: 700;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .history-item .hi-delete {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0 4px;
+  }
+
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;color:var(--ink)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:#2b2b2b;color:#fff;border-color:#2b2b2b;font-weight:700}
+input{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fff;min-width:0;color:var(--ink)}
+.center{max-width:460px;margin:5vh auto;padding:22px;background:var(--card);border-radius:16px;box-shadow:0 4px 20px #0001}
+.center h1{text-align:center;margin:0 0 6px}
+.stack>*{margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:.88rem}
+.code{font:bold 2.4rem monospace;letter-spacing:.3em;text-align:center;border:2px dashed var(--line);border-radius:10px;padding:6px}
+.plist div{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#bbb;display:inline-block}.dot.on{background:#3a3}
+#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;display:none;width:min(92vw,420px);padding:22px 18px;border-radius:18px;text-align:center;font-size:1.5rem;font-weight:800;color:#fff;background:#2f6fb0;box-shadow:0 12px 40px #0006;cursor:pointer}
+#banner.turn{background:linear-gradient(135deg,#cf3d3d,#e08a1e);font-size:1.7rem;animation:pop .5s ease-out,flash 1s ease-in-out .5s 3}
+#banner.roll{background:#2f6fb0;animation:pop .4s ease-out}
+#banner small{display:block;font-size:.85rem;font-weight:600;opacity:.9;margin-top:6px}
+@keyframes pop{0%{transform:translateX(-50%) scale(.5);opacity:0}70%{transform:translateX(-50%) scale(1.08)}100%{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes flash{50%{filter:brightness(1.35)}}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#8b1d1d;color:#fff;padding:8px 16px;border-radius:8px;z-index:20;display:none;max-width:92vw;text-align:center}
+#game{display:none;max-width:560px;margin:0 auto;padding:10px}
+.panel{background:var(--card);border-radius:14px;box-shadow:0 1px 4px #0001;padding:10px;margin-bottom:10px}
+.status{font-weight:700;font-size:1.05rem;text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:.85rem;margin-top:2px}
+.dice{display:flex;gap:8px;justify-content:center;margin:10px 0 4px;flex-wrap:wrap}
+.die{width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.35rem;border:2px solid #0002;box-shadow:0 2px 3px #0002}
+.die.w{background:#fff;color:#222}.die.r{background:var(--red);color:#fff}.die.y{background:var(--yellow);color:#fff}.die.g{background:var(--green);color:#fff}.die.b{background:var(--blue);color:#fff}
+.die.out{opacity:.18;box-shadow:none}
+.die.roll{animation:shake .5s}
+@keyframes shake{0%{transform:rotate(0) scale(.6)}40%{transform:rotate(25deg) scale(1.1)}70%{transform:rotate(-12deg)}100%{transform:none}}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+table.sc{width:100%;border-collapse:collapse;font-size:.88rem}
+table.sc td,table.sc th{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line)}
+table.sc td:first-child,table.sc th:first-child{text-align:left}
+table.sc tr.turn td{background:var(--turn-bg);color:var(--turn-text)}
+table.sc tr.turn td:first-child{box-shadow:inset 4px 0 0 #e0a800}
+table.sc tr.me td:first-child{font-weight:700}
+#log{max-height:120px;overflow-y:auto;font-size:.8rem;color:var(--text)}
+#log div{border-bottom:1px dotted var(--border);padding:2px 0}
+.win{font-size:1.25rem;font-weight:800;text-align:center;margin:6px 0}
+a.back{color:var(--muted);font-size:.85rem}
+
+/* multiplayer additions to the score sheet */
+:root{--ink:var(--text);--line:var(--border);--card:var(--card-bg);--yellow:var(--orange)}
+body{padding:10px}
+button{font:inherit;cursor:pointer;border:2px solid var(--border);background:var(--card-bg);border-radius:10px;padding:8px 14px;color:var(--text)}
+button.primary{background:var(--text);color:var(--card-bg);border-color:var(--text);font-weight:700}
+button.freeroll{background:#2f7d4f;color:#fff;border-color:#2f7d4f;font-weight:700;min-height:44px}
+input{font:inherit;padding:10px 12px;border:2px solid var(--border);border-radius:10px;background:var(--box-unchecked);min-width:0;color:var(--text)}
+.center{background:var(--card-bg)}
+#game .card{max-width:560px;margin:0 auto 10px}
+.panel{background:var(--card-bg)}
+.box.opt{outline:3px solid var(--text);outline-offset:-1px;animation:glow .9s infinite alternate;cursor:pointer}
+.box.opt.c{outline-style:dashed}
+.box.mine{box-shadow:0 0 0 3px #f4c20d}
+.lock.mine{box-shadow:0 0 0 3px #f4c20d}
+@keyframes glow{from{box-shadow:0 0 0 0 #0000}to{box-shadow:0 0 0 4px #f4c20d}}
+.penalty-box.ro,.lock{cursor:default}
+.penalty-box.can{border-color:var(--text);cursor:pointer;animation:glow .9s infinite alternate}
+.name-display{font-weight:700;text-align:center;border:2px solid var(--border);border-radius:10px;padding:8px 14px;max-width:320px;margin:0 auto}
+.row-label{cursor:default}
+.hint{font-size:.75rem;color:var(--muted);text-align:center;margin:-6px 0 10px}
+/* qx5: final screen */
+.endpanel{text-align:center;border:3px solid #e0a800;padding:14px 10px}
+.endpanel .trophy{font-size:2.6rem;line-height:1}
+.endpanel .winner{font-size:1.6rem;font-weight:800;margin:4px 0 2px}
+.endpanel .why{color:var(--muted);font-size:.9rem;margin-bottom:8px}
+.endpanel table.sc{font-size:.9rem;margin:6px 0 10px}
+.endpanel table.sc tr.first td{background:var(--turn-bg);color:var(--turn-text);font-weight:700}
+.endpanel .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.endpanel .wait{color:var(--muted);font-size:.85rem;margin-top:6px}
+#lastGame{border:2px solid #e0a800;border-radius:12px;padding:10px;text-align:center}
+#lastGame table.sc{font-size:.85rem;margin-top:6px}
+/* Phones (portrait): make each full row (11 numbers + lock) fit without swiping. Desktop unchanged. */
+@media (max-width:600px){
+  body{padding:5px}
+  #game .card{padding:14px 4px;margin-left:-8px;margin-right:-8px}
+  #rows .row-wrap{padding:6px 2px;margin-bottom:8px;overflow-x:hidden}
+  #rows .row-inner{gap:2px;min-width:0;width:100%}
+  #rows .row-label{width:4px;margin-right:0;border-radius:2px}
+  #rows .row-label.closed{width:4px;font-size:0}
+  #rows .box{flex:1 1 0;width:auto;min-width:0;height:38px;padding:0;border-radius:5px;font-size:.9rem;letter-spacing:-.02em}
+  #rows .lock{flex:.72 1 0;width:auto;min-width:0;height:38px;margin-left:0;font-size:.8rem;border-radius:5px}
+}
+
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="banner" onclick="hideBanner()"></div>
+
+<div id="home" class="center stack">
+  <h1>🎯 Qwixx</h1>
+  <p class="muted" style="text-align:center">Everyone plays on their own phone. One person starts a game and shares the code.</p>
+  <input id="name" placeholder="Your name" maxlength="16" style="width:100%">
+  <button class="primary" style="width:100%" onclick="createRoom()">Start a new game</button>
+  <div class="muted" style="text-align:center">or join a game someone started</div>
+  <div class="row"><input id="joincode" placeholder="CODE" maxlength="4" style="flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button onclick="joinRoom()">Join</button></div>
+  <div class="muted" style="text-align:center"><a class="back" href="../">&larr; All family games</a></div>
+</div>
+
+<div id="lobby" class="center stack" style="display:none">
+  <h2 style="margin:0">Waiting room</h2>
+  <div class="code" id="lcode"></div>
+  <div class="row"><input id="llink" readonly style="flex:1"><button onclick="copyLink()">Copy link</button></div>
+  <div class="muted">Send the link to your family. 2 to 8 players.</div>
+  <div id="lastGame" style="display:none"></div>
+  <div class="plist" id="lplayers"></div>
+  <div id="lhost"></div>
+  <button onclick="leaveGame()" style="width:100%">Leave</button>
+</div>
+
+<div id="game">
+  <div class="panel endpanel" id="endPanel" style="display:none"></div>
+  <div class="panel" id="statusPanel">
+    <div class="status" id="status"></div>
+    <div class="sub" id="substatus"></div>
+    <div class="dice" id="dice"></div>
+    <div class="btns" id="actions"></div>
+  </div>
+
+  <!-- Each player's card: same layout as the Qwixx Scorecard sheet -->
+  <div class="card">
+    <h1>Qwixx Scorecard</h1>
+    <div class="subtitle">Tap a glowing box to mark it. Tap your new mark again to take it back. Scores update automatically.</div>
+    <div class="name-section"><div class="name-display" id="playerName"></div></div>
+    <div id="rows"></div>
+    <div class="penalty-section">
+      <span class="penalty-label">Penalties (&minus;5 each):</span>
+      <div id="penalties" style="display:flex; gap:6px;"></div>
+    </div>
+    <div class="redo-section">
+      <span class="penalty-label">Redo (one per player):</span>
+      <div class="penalty-box" id="redoBox"></div>
+    </div>
+    <div class="hint" id="redoHint"></div>
+    <div class="points-ref">
+      <div class="points-ref-title">Points conversion table</div>
+      <div class="points-ref-grid" id="pointsRef"></div>
+    </div>
+    <div class="totals">
+      <table>
+        <tr><td class="label"><span class="swatch" style="background:var(--red)"></span>Red</td><td class="val" id="scoreRed">0</td></tr>
+        <tr><td class="label"><span class="swatch" style="background:var(--orange)"></span>Yellow</td><td class="val" id="scoreOrange">0</td></tr>
+        <tr><td class="label"><span class="swatch" style="background:var(--green)"></span>Green</td><td class="val" id="scoreGreen">0</td></tr>
+        <tr><td class="label"><span class="swatch" style="background:var(--blue)"></span>Blue</td><td class="val" id="scoreBlue">0</td></tr>
+        <tr><td class="label">Penalties</td><td class="val" id="scorePenalty">0</td></tr>
+        <tr class="grand-row"><td class="label">TOTAL</td><td class="val" id="scoreTotal">0</td></tr>
+      </table>
+    </div>
+    <div class="button-row" id="saveRow" style="display:none">
+      <button class="reset-btn primary" id="saveBtn" onclick="saveGame()">Save this game</button>
+    </div>
+    <div class="history-section">
+      <div class="history-title">Saved games</div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <div class="panel"><table class="sc" id="scores"></table></div>
+  <div class="panel"><div class="muted">Game log</div><div id="log"></div></div>
+  <div class="panel row"><button id="soundbtn" onclick="toggleSound()"></button><button onclick="leaveGame()" style="margin-left:auto">🚪 Leave</button></div>
+  <div class="panel muted" style="font-size:.8rem">How it works: the roller rolls. Everyone may mark the white-dice total in any row. The roller may also make a second mark: one white die + one colored die, in that color's row (in either order, as long as each mark goes to the right of your marks in that row; either can be skipped). Then tap Done. Marks go left to right; skipped boxes are gone. Changed your mind? Tap your new mark to take it back before you tap Done. First turn: every player gets one free re-roll on their first turn as roller (tap the Free re-roll button after you roll, only if you want it); it works like Redo but does not use up your Redo. Redo (one per game): when you are the roller and don't like the roll, tap your Redo box to roll all the dice again, any time during your turn. Players who marked from the first roll keep that mark and sit out the new roll; everyone else may mark the new white total. The roller's own marks from the first roll are cleared. You need 5 marks in a row to mark its last number, which locks the row for everyone. The roller takes a penalty (&minus;5) if they mark nothing. The game ends when 2 rows are locked or someone has 4 penalties.</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.min.js"></script>
+<script src="rules.js?v=2026-12-12-qx6"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+let S=null,myPid=ls.get('qx_pid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
+ls.set('qx_pid',myPid);
+$('name').value=ls.get('qx_name')||ls.get('name')||'';
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom)$('joincode').value=urlRoom.toUpperCase();
+
+function handleMsg(m){
+  if(m.type==='joined'){myPid=m.pid;ls.set('qx_pid',m.pid);ls.set('qx_code',m.code);history.replaceState(null,'','?room='+m.code)}
+  else if(m.type==='state'){S=m;render()}
+  else if(m.type==='error'){toast(m.text);if(!S){ls.set('qx_code','')}}
+}
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3500)}
+function nameVal(){const n=$('name').value.trim();if(!n){toast('Enter your name first');return null}ls.set('qx_name',n);return n}
+function createRoom(){const n=nameVal();if(n)send({type:'create',name:n,pid:myPid})}
+function joinRoom(){const n=nameVal();const c=$('joincode').value.trim().toUpperCase();if(n&&c)send({type:'join',code:c,name:n,pid:myPid})}
+function leaveGame(){
+  if(S&&S.game&&S.game.phase!=='over'&&!confirm('Leave this game on this device? The game is kept; rejoin with the link and your name.'))return;
+  ls.set('qx_code','');leaveRoom();S=null;lastCur=null;lastRoll=null;lastTurnKey=null;lastRollNote=null;hideBanner();
+  history.replaceState(null,'',location.pathname);$('joincode').value='';render();
+}
+function copyLink(){const el=$('llink');el.select();navigator.clipboard&&navigator.clipboard.writeText(el.value);toast('Link copied')}
+const act=(a,o)=>send({type:'act',a,...(o||{})});
+
+// ---------- sounds (same idea as Settlers; iPhone needs one tap first and the silent switch off) ----------
+let lastOverKey=null,audioCtx=null,soundOn=ls.get('sound')!=='off',lastCur=null,lastRoll=null,lastTurnKey=null,lastRollNote=null;
+function unlockAudio(){try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}}
+['pointerdown','keydown'].forEach(e=>addEventListener(e,unlockAudio));
+function tone(c,f,s,d,v){const o=c.createOscillator();o.type='sine';o.frequency.value=f;const g=c.createGain();g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.012);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.05)}
+function ready(){if(!soundOn)return null;unlockAudio();return audioCtx&&audioCtx.state==='running'?audioCtx:null}
+function playYourTurn(){const c=ready();if(!c)return;const t=c.currentTime+.02;tone(c,523.25,t,.35,.28);tone(c,659.25,t+.12,.4,.3);tone(c,783.99,t+.24,.55,.32);}
+function playRollReady(){const c=ready();if(!c)return;const t=c.currentTime+.02;tone(c,659.25,t,.28,.2);tone(c,987.77,t+.09,.32,.16)}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch{}}
+// Big on-screen notice (tap to dismiss). window.__notes is a record for testing.
+window.__notes=[];
+function showBanner(kind,html,ms){const b=$('banner');b.className=kind;b.innerHTML=html;b.style.display='block';clearTimeout(showBanner.t);showBanner.t=setTimeout(hideBanner,ms||3500);window.__notes.push({kind,text:b.textContent,at:Date.now()})}
+function hideBanner(){const b=document.getElementById('banner');if(b)b.style.display='none'}
+function playRoll(){const c=ready();if(!c)return;const t=c.currentTime+.02;for(let k=0;k<6;k++)tone(c,180+Math.random()*80,t+k*.07*(1-k*.08),.06,.25*(1-k*.13))}
+function updateSoundBtn(){$('soundbtn').textContent=soundOn?'🔔 Sound on':'🔕 Sound off'}
+function toggleSound(){soundOn=!soundOn;ls.set('sound',soundOn?'on':'off');updateSoundBtn();if(soundOn)playYourTurn()}
+
+// ---------- rendering ----------
+function show(id){['home','lobby','game'].forEach(x=>$(x).style.display=x===id?(x==='game'?'block':'block'):'none')}
+function render(){
+  if(!S){show('home');document.title='Qwixx';return}
+  if(!S.started||!S.game){renderLobby();return}
+  renderGame();
+}
+// qx5: ranked final scores (used on the game-over screen and in the waiting room after Play again)
+function finalTable(o,me){
+  return '<table class="sc"><tr><th>#</th><th>Player</th><th style="color:var(--red)">R</th><th style="color:var(--orange)">Y</th><th style="color:var(--green)">G</th><th style="color:var(--blue)">B</th><th>Pen</th><th>Total</th></tr>'+
+    o.results.map(r=>`<tr class="${r.rank===1?'first':''} ${r.id===me?'me':''}"><td>${r.rank===1?'🏆':r.rank}</td><td>${esc(r.name)}</td><td>${r.rows.red}</td><td>${r.rows.yellow}</td><td>${r.rows.green}</td><td>${r.rows.blue}</td><td>${r.pen||0}</td><td><b>${r.total}</b></td></tr>`).join('')+'</table>';
+}
+function winnerLine(o){return o.tie?'🤝 It\'s a tie!':'🏆 '+esc(o.winners[0])+' wins!'}
+function renderLobby(){
+  show('lobby');
+  const lg=S.lastGame&&Q.overInfo(S.lastGame);
+  $('lastGame').style.display=lg?'block':'none';
+  $('lastGame').innerHTML=lg?`<div style="font-weight:800;font-size:1.15rem">Last game: ${winnerLine(lg)}</div><div class="muted" style="font-size:.85rem">${esc(lg.headline)} ${esc(lg.reason||'')}</div>${finalTable(lg,S.you)}`:'';
+  $('lcode').textContent=S.code;
+  $('llink').value=new URL('./?room='+S.code,location.href).href;
+  $('lplayers').innerHTML=S.lobby.map(p=>`<div><span class="dot ${p.connected?'on':''}"></span>${esc(p.name)}${p.id===S.host?' <span class="muted">(host)</span>':''}${p.id===S.you?' <span class="muted">(you)</span>':''}</div>`).join('');
+  $('lhost').innerHTML=S.you===S.host
+    ?`<button class="primary" style="width:100%" onclick="send({type:'start'})" ${S.lobby.length<2?'disabled':''}>Start game</button>${S.lobby.length<2?'<div class="muted" style="text-align:center;margin-top:6px">Waiting for at least one more player…</div>':''}`
+    :'<div class="muted" style="text-align:center">Waiting for the host to start…</div>';
+}
+let myOptions=[];
+function tapBox(row,i){
+  const g=S.game,n=Q.numAt(row,i),m=Q.myMarks(g,S.you);
+  for(const k of ['color','white'])if(m[k]&&m[k].row===row&&m[k].i===i)return act('undo',{row,i});
+  const o=myOptions.find(x=>x.row===row&&x.n===n);
+  if(!o){const why=whyNot(row,i);if(why)toast(why);return}
+  if(o.kind==='white')act('white',{row});else act('color',{row,white:o.white});
+}
+// qx3: tapping a box you can't mark used to do nothing at all. Now it says why.
+function whyNot(row,i){
+  const g=S.game,me=S.you;if(!g||!g.cards[me])return '';
+  if(g.phase==='over')return '';
+  if(g.phase!=='mark'||!g.turn)return Q.curId(g)===me?'Roll the dice first.':'Wait for '+g.names[Q.curId(g)]+' to roll.';
+  const t=g.turn,card=g.cards[me];
+  if(card.rows[row][i])return '';
+  { const m0=Q.myMarks(g,me); if(Q.curId(g)===me&&m0.white&&m0.color&&!t.done[me])return 'You already made both marks. Tap one of them to take it back.'; }
+  if(t.done[me])return 'You already tapped Done for this roll.';
+  if(t.rerolled&&t.usedFirst&&t.usedFirst[me])return 'You already used the first roll.';
+  const g2=JSON.parse(JSON.stringify(g)),c2=g2.cards[me],m=Q.myMarks(g2,me),n=Q.numAt(row,i),ws=g.dice.w1+g.dice.w2;
+  const isMe=Q.curId(g)===me,cd=g.dice[{red:'r',yellow:'y',green:'g',blue:'b'}[row]];
+  const cns=isMe&&cd!=null?[g.dice.w1+cd,g.dice.w2+cd]:[];
+  const RN=Q.NAMES[row];
+  if(n!==ws&&!cns.includes(n)){
+    if(!isMe)return n+' wasn\'t rolled. You can only mark the white total ('+ws+') this roll.';
+    return n+' wasn\'t rolled. White total is '+ws+(cd!=null?'; white + '+RN.toLowerCase()+' is '+[...new Set(cns)].join(' or '):'')+'.';
+  }
+  let why='';
+  if(n===ws){why=m.white?'You already marked the white total.':Q.whiteCheck(g2,c2,m,row);if(!why)return ''}
+  if(cns.includes(n)){
+    if(m.color)return why||'You already used a colored die.';
+    let e=Q.canMark(g2,c2,row,n,true);
+    if(e&&/need 5 marks/.test(e)&&!m.white&&!Q.whiteCheck(g2,c2,m,row)&&Q.idxOf(row,ws)<i)e+=' Mark the white total '+ws+' first; it counts toward the 5.';
+    if(!e)return '';
+    why=(why&&!m.white)?why:e;
+  }
+  return why;
+}
+// qx6: free re-roll on your first turn as roller (separate from the once-per-game Redo box)
+function freeReroll(){
+  const g=S.game,t=g.turn,anyMarks=g.order.some(id=>{const m=t.marks[id];return m&&(m.white||m.color)});
+  if(!anyMarks||confirm('Re-roll all the dice for free (first turn)? Your marks on this roll will be cleared. Players who already marked keep their mark and sit out the new roll.'))act('freeroll');
+}
+function useRedo(){
+  if(confirm('Use your one Redo for this game and roll all the dice again? Your marks on this roll will be cleared. Players who already marked from this roll keep their mark and sit out the new roll.'))act('redo');
+}
+// Saved games use the same storage as the Qwixx Scorecard sheet, so they show up in both places.
+const HISTORY_KEY='qwixx-scorecard-history';
+function loadHistory(){try{const a=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function saveHistory(a){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(a))}catch{}}
+function saveGame(){
+  const g=S.game,c=g.cards[S.you];if(!c)return;
+  const sc=Q.score(c),h=loadHistory();
+  h.unshift({name:g.names[S.you]||'Unnamed player',date:new Date().toISOString(),red:sc.rows.red,orange:sc.rows.yellow,green:sc.rows.green,blue:sc.rows.blue,penalty:sc.pen,total:sc.total});
+  saveHistory(h.slice(0,50));ls.set('qx_saved',S.code+':'+g.rollSeq);renderHistory();toast('Game saved');renderGame();
+}
+function renderHistory(){
+  const el=$('historyList'),h=loadHistory();
+  if(!h.length){el.innerHTML='<div class="history-empty">No saved games yet.</div>';return}
+  el.innerHTML=h.map((g,i)=>{const d=new Date(g.date);return `<div class="history-item"><div class="hi-main"><div class="hi-name">${esc(g.name)}</div><div class="hi-date">${isNaN(d)?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+' · R'+g.red+' Y'+g.orange+' G'+g.green+' B'+g.blue+' P'+g.penalty}</div></div><div class="hi-score">${g.total}</div><button class="hi-delete" onclick="delHistory(${i})">✕</button></div>`}).join('');
+}
+function delHistory(i){const h=loadHistory();h.splice(i,1);saveHistory(h);renderHistory()}
+
+function renderCard(g,card,me){
+  const rowsEl=$('rows');
+  const tm=Q.myMarks(g,me),mineAt=(r,i)=>['white','color'].some(k=>tm[k]&&tm[k].row===r&&tm[k].i===i);
+  const cls={red:'red',yellow:'orange',green:'green',blue:'blue'};
+  let h='';
+  for(const r of Q.ROWS){
+    const c=cls[r],closedByOther=g.closed[r]&&!card.lock[r],frontier=card.rows[r].lastIndexOf(true);
+    h+=`<div class="row-wrap ${c}${closedByOther?' row-closed':''}"><div class="row-inner">`;
+    h+=`<div class="row-label ${c}${closedByOther?' closed':''}">${closedByOther?'🔒':''}</div>`;
+    for(let i=0;i<11;i++){
+      const n=Q.numAt(r,i),chk=card.rows[r][i],o=myOptions.find(x=>x.row===r&&x.n===n),mine=chk&&mineAt(r,i)&&!g.turn.done[me];
+      const out=!chk&&(i<frontier||card.lock[r]||g.closed[r]);
+      h+=`<div class="box ${c}${chk?' checked':''}${out?' lockedout':''}${o?' opt'+(o.kind==='color'?' c':''):''}${mine?' mine':''}" ${(o||mine||!chk)?`onclick="tapBox('${r}',${i})"`:''}>${chk?'✕':n}</div>`;
+    }
+    h+=`<div class="lock ${c}${card.lock[r]?' checked':''}${!card.rows[r][10]?' disabled':''}">🔒</div>`;
+    h+='</div>';
+    if(closedByOther)h+='<div class="close-label">Closed by another player — no more checks allowed</div>';
+    h+='</div>';
+  }
+  rowsEl.innerHTML=h;
+  $('penalties').innerHTML=[0,1,2,3].map(i=>`<div class="penalty-box ro${i<card.pen?' checked':''}">${i<card.pen?'✕':''}</div>`).join('');
+  // Redo box
+  const canRedo=Q.canRedo(g,me);
+  const rb=$('redoBox');
+  rb.className='penalty-box'+(card.redo?' checked':'')+(canRedo?' can':' ro');
+  rb.textContent=card.redo?'✕':'';
+  rb.onclick=canRedo?useRedo:null;
+  $('redoHint').textContent=card.redo?'Redo used.':canRedo?'Don\'t like this roll? Tap the Redo box to roll again (once per game).':'Redo: once per game, the roller can roll the dice again.';
+  // points table, highlighting counts in use (same as the sheet)
+  const ref=$('pointsRef');
+  if(!ref.dataset.built){ref.innerHTML=Q.POINTS.slice(1).map((p,k)=>`<div class="points-ref-cell" id="ref-${k+1}"><span class="xn">${k+1}x</span>${p}</div>`).join('');ref.dataset.built='1'}
+  for(let n=1;n<=12;n++)$('ref-'+n).classList.remove('active');
+  Q.ROWS.forEach(r=>{const c=Q.rowCount(card,r);if(c>0)$('ref-'+c).classList.add('active')});
+  const sc=Q.score(card);
+  $('scoreRed').textContent=sc.rows.red;$('scoreOrange').textContent=sc.rows.yellow;$('scoreGreen').textContent=sc.rows.green;$('scoreBlue').textContent=sc.rows.blue;
+  $('scorePenalty').textContent=sc.pen;$('scoreTotal').textContent=sc.total;
+  $('playerName').textContent=g.names[me];
+}
+
+function renderGame(){
+  show('game');
+  const g=S.game,me=S.you,cur=Q.curId(g),isMe=cur===me,card=g.cards[me];
+  const rolled=lastRoll!==null&&g.rollSeq>lastRoll;
+  if(rolled)playRoll();
+  lastRoll=g.rollSeq;
+  const curName=esc(g.names[cur]);
+  // ---- notifications ----
+  const myOpen=g.phase==='mark'&&g.turn&&card&&!g.turn.done[me];
+  document.title=g.phase==='over'?'Qwixx':(isMe&&g.phase==='roll'?'🎲 Your turn!':(myOpen?'✏️ Mark or tap Done · Qwixx':(isMe?'🎲 Your turn · Qwixx':'Qwixx')));
+  const turnKey=S.code+':'+g.turnNo;
+  if(g.phase==='roll'&&isMe&&turnKey!==lastTurnKey){
+    showBanner('turn','🎲 Your turn, roll the dice!',4000);playYourTurn();buzz([120,60,120,60,240]);
+  }
+  if(g.phase==='roll')lastTurnKey=turnKey;
+  const rollKey=S.code+':'+g.rollSeq;
+  if(g.phase==='mark'&&!isMe&&card&&rollKey!==lastRollNote&&rolled){
+    const used=g.turn.rerolled&&g.turn.usedFirst&&g.turn.usedFirst[me];
+    if(used)showBanner('roll',`${curName} re-rolled.<small>You already used the first roll.</small>`,3000);
+    else{showBanner('roll',`${curName} ${g.turn.rerolled?'re-rolled':'rolled'}.<small>Mark a box or tap Done.</small>`,3000);playRollReady();buzz([90])}
+  }
+  lastRollNote=rollKey;
+  lastCur=cur;
+  myOptions=card?Q.options(g,me):[];
+  const t=g.turn;
+  let st='',sub='',btn='';
+  const ov=g.phase==='over'?Q.overInfo(g.over):null;
+  $('endPanel').style.display=ov?'block':'none';$('statusPanel').style.display=ov?'none':'block';
+  if(ov){
+    const saved=ls.get('qx_saved')===S.code+':'+g.rollSeq,hostName=esc((S.lobby.find(p=>p.id===S.host)||{}).name||'the host');
+    $('endPanel').innerHTML=`<div class="trophy">${ov.tie?'🤝':'🏆'}</div><div class="winner" id="winnerName">${ov.tie?'It\'s a tie!':esc(ov.winners[0])+' wins!'}</div>`+
+      `<div class="why">🏁 Game over. ${esc(ov.reason)}<br>${esc(ov.headline)}</div>`+finalTable(ov,me)+
+      `<div class="btns">${card&&!saved?'<button onclick="saveGame()">💾 Save my score</button>':''}${S.you===S.host?`<button class="primary" onclick="if(confirm('Start a new game for everyone?'))send({type:'reset'})">Play again</button>`:''}</div>`+
+      (S.you===S.host?'':`<div class="wait">${hostName} can start a new game with Play again.</div>`);
+    const overKey=S.code+':'+g.rollSeq+':over';
+    if(lastOverKey!==overKey){lastOverKey=overKey;hideBanner();showBanner('roll',`🏁 Game over!<small>${esc(ov.headline)}</small>`,4000);playYourTurn();buzz([120,60,240]);window.scrollTo(0,0)}
+    st='🏁 Game over';sub=esc(ov.reason);
+  }else if(g.phase==='roll'){
+    st=isMe?'Your turn: roll the dice!':curName+' is rolling…';
+    if(isMe){btn=`<button class="primary" onclick="act('roll')">🎲 Roll dice</button>`;if(g.turnNo<=g.order.length&&!card.freeUsed)sub='This is your first turn: after you roll, you can re-roll once for free if you want to.'}
+  }else{
+    const ws=g.dice.w1+g.dice.w2,m=Q.myMarks(g,me);
+    const waiting=g.order.filter(id=>!t.done[id]);
+    if(card&&!t.done[me]){
+      const any=m.white||m.color;
+      if(isMe){
+        const canW=myOptions.some(o=>o.kind==='white'),canC=myOptions.some(o=>o.kind==='color');
+        st=!any?`You can make 2 marks: white total ${ws} and a white + color, in either order`
+          :(m.white&&m.color)?'Both marks made. Tap Done to end your turn'
+          :m.white?(canC?`Marked ${ws}. Now add a white + color (dashed)`:myOptions.length?`Marked ${ws}. You can make one more mark (glowing box)`:`Marked ${ws}. No white + color fits. Tap Done`)
+          :(canW?`Marked white + color. You can still mark the white total ${ws} (solid)`:myOptions.length?'Marked white + color. You can make one more mark (glowing box)':'Marked white + color. Tap Done to end your turn');
+        sub=(Q.canFreeRoll(g,me)?'First turn: you get one free re-roll if you want it. ':'')+(myOptions.length?'Solid glow = white total. Dashed glow = one white + one colored die. Tap your new mark to take it back.':(any?'Tap your new mark to take it back.':'Nothing you can mark this roll.'));
+        btn=`<button class="primary" onclick="${any?'':"if(confirm('You have not marked anything, so you will take a -5 penalty. End turn?'))"}act('done')">${any?'Done, end turn':'End turn (take penalty)'}</button>`;
+        if(Q.canFreeRoll(g,me))btn+=` <button class="freeroll" onclick="freeReroll()">🔁 Free re-roll (first turn)</button>`;
+      }else{
+        st=m.white?`Marked ${ws}. Tap Done`:(t.rerolled?`${curName} re-rolled! White total is ${ws}`:`White total is ${ws}`);
+        sub=m.white?'Tap your mark again to take it back.':(myOptions.length?'Tap a glowing box to mark it, or skip.':'No box you can mark with '+ws+'.');
+        btn=`<button class="primary" onclick="act('done')">${m.white?'Done':'Skip (no mark)'}</button>`;
+      }
+    }else{
+      st='Waiting for '+waiting.map(id=>esc(g.names[id])).join(', ');
+      sub=t.rerolled&&!isMe&&t.usedFirst&&t.usedFirst[me]?`${curName} re-rolled. You already used the first roll.`:`${curName} rolled · white total ${ws}`;
+    }
+    if(S.you===S.host&&waiting.some(id=>id!==me))btn+=` <button onclick="if(confirm('Move on without waiting for the others?'))act('skipWaiting')">Skip waiting</button>`;
+  }
+  if(g.phase==='roll'&&S.you===S.host&&!isMe)btn+=`<button onclick="if(confirm('Skip ${curName}\\'s turn?'))act('skipWaiting')">Skip ${curName}</button>`;
+  $('status').innerHTML=st;$('substatus').innerHTML=sub;$('actions').innerHTML=btn;
+  const D=g.dice;
+  $('dice').innerHTML=D?[['w',D.w1],['w',D.w2],['r',D.r],['y',D.y],['g',D.g],['b',D.b]].map(([k,v])=>`<div class="die ${k} ${v==null?'out':''} ${rolled?'roll':''}">${v==null?'':v}</div>`).join(''):'<div class="muted">Dice not rolled yet</div>';
+  if(card)renderCard(g,card,me);
+  $('saveRow').style.display=(g.phase==='over'&&card&&ls.get('qx_saved')!==S.code+':'+g.rollSeq)?'flex':'none';
+  const on=Object.fromEntries(S.lobby.map(p=>[p.id,p.connected]));
+  let rows=g.order.map(id=>({id,name:g.names[id],...Q.score(g.cards[id]),pen:g.cards[id].pen,redo:g.cards[id].redo}));
+  if(g.phase==='over')rows.sort((a,b)=>b.total-a.total);
+  $('scores').innerHTML=(ov?`<caption class="win">${ov.tie?'🤝':'🏆'} ${esc(ov.headline)}</caption>`:'')+
+    '<tr><th>Player</th><th style="color:var(--red)">R</th><th style="color:var(--orange)">Y</th><th style="color:var(--green)">G</th><th style="color:var(--blue)">B</th><th>Pen</th><th>Redo</th><th>Total</th></tr>'+
+    rows.map(p=>`<tr class="${p.id===cur&&g.phase!=='over'?'turn':''} ${p.id===me?'me':''}"><td><span class="dot ${on[p.id]?'on':''}"></span> ${esc(p.name)}</td><td>${p.rows.red}</td><td>${p.rows.yellow}</td><td>${p.rows.green}</td><td>${p.rows.blue}</td><td>${p.pen?'-'+p.pen*5:0}</td><td>${p.redo?'✕':''}</td><td><b>${p.total}</b></td></tr>`).join('');
+  $('log').innerHTML=g.log.slice(-40).reverse().map(l=>`<div>${esc(l)}</div>`).join('');
+  updateSoundBtn();
+}
+</script>
+<script src="net.js?v=2026-12-12-qx6"></script>
+<script>
+updateSoundBtn();
+renderHistory();
+render();
+connect();
+</script>
+</body>
+</html>

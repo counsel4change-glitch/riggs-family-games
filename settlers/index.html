@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Settlers</title>
+<meta name="build" content="2026-11-14-hub">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Settlers">
+<style>
+:root{--ink:#2b2118;--paper:#fbf4e2;--card:#fffaf0;--line:#e3d3a8;--accent:#b5541c;--sea:#2d6a8a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Segoe UI',serif;background:#f1e6c8;color:var(--ink)}
+button{font:inherit;cursor:pointer;border:1px solid #b9a06a;background:#fff;border-radius:8px;padding:6px 12px;color:var(--ink)}
+button:hover:not(:disabled){background:#fff3cf}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--accent);color:#fff;border-color:#8b3d12;font-weight:bold}
+button.primary:hover:not(:disabled){background:#cc6424}
+button.active{outline:3px solid #f4a300}
+input{font:inherit;padding:8px 10px;border:1px solid #b9a06a;border-radius:8px;background:#fff;min-width:0}
+h1,h2,h3{margin:0 0 .4em}
+.center{max-width:480px;margin:6vh auto;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #0002}
+.center h1{font-size:2rem;text-align:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stack>*{margin-bottom:12px}
+.muted{color:#7a6a4a;font-size:.9rem}
+.code{font:bold 2.4rem monospace;letter-spacing:.3em;text-align:center;background:#fff;border:2px dashed #b9a06a;border-radius:10px;padding:6px}
+.swatch{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0006;display:inline-block;vertical-align:middle}
+.swatch.pick{cursor:pointer}.swatch.taken{opacity:.25;cursor:not-allowed}
+.plist div{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+#game{display:none;height:100vh;grid-template-columns:1fr 360px;gap:0}
+#boardwrap{background:var(--sea);overflow:hidden;position:relative}
+#boardwrap svg{width:100%;height:100%;display:block}
+#side{overflow-y:auto;padding:10px;background:var(--paper);border-left:2px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.pl{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;font-size:.92rem}
+.pl.turn{background:#fff0b8;box-shadow:inset 0 0 0 2px #f4a300}
+.pl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .st{font-size:.8rem;color:#5b4a2a;white-space:nowrap}
+.off{opacity:.5}
+.status{font-weight:bold;font-size:1.02rem}
+.hand{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:1;min-width:56px;text-align:center;border:1px solid var(--line);border-radius:8px;background:#fff;padding:4px 2px}
+.chip b{display:block;font-size:1.3rem}
+.dice{font-size:2.6rem;line-height:1;letter-spacing:.1em}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+#log,#chatlog{height:130px;overflow-y:auto;font-size:.82rem;line-height:1.35;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+#chatlog{height:90px}
+#log div{border-bottom:1px dotted #eadfc0}
+#modal{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:10;padding:12px}
+#modal .box{background:var(--card);border-radius:14px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 40px #000a}
+.ctr{display:flex;align-items:center;gap:6px;margin:4px 0}
+.ctr .l{width:90px}.ctr .v{width:28px;text-align:center;font-weight:bold}
+.ctr button{width:30px;padding:2px}
+.sel{border:2px solid #ccc;border-radius:8px;padding:6px 10px;margin:2px}
+.sel.on{border-color:var(--accent);background:#ffe8c8}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#8b1d1d;color:#fff;padding:8px 16px;border-radius:8px;z-index:20;display:none}
+.hl{animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
+@media(max-width:900px){
+  #game{height:auto;display:none;grid-template-columns:1fr}
+  #boardwrap{height:70vw;min-height:320px}
+  #side{border-left:0}
+}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<div id="home" class="center stack">
+  <h1>🏝️ Family Settlers</h1>
+  <p class="muted" style="text-align:center">Build, trade and settle with the whole family, from anywhere. Up to 8 players.</p>
+  <input id="name" placeholder="Your name" maxlength="16" style="width:100%">
+  <button class="primary" style="width:100%" onclick="createRoom()">Start a new game</button>
+  <div class="muted" style="text-align:center">or join a game someone started</div>
+  <div class="row"><input id="joincode" placeholder="CODE" maxlength="4" style="flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button onclick="joinRoom()">Join</button></div>
+  <div class="muted" style="text-align:center"><a href="../" style="color:inherit">&larr; All family games</a></div>
+</div>
+
+<div id="lobby" class="center stack" style="display:none">
+  <h2>Waiting room</h2>
+  <div class="code" id="lcode"></div>
+  <div class="row"><input id="llink" readonly style="flex:1"><button onclick="copyLink()">Copy invite link</button></div>
+  <div class="muted">Send the link to your family. 2 to 8 players. With 5 or more players the board grows automatically.</div>
+  <div class="plist" id="lplayers"></div>
+  <div id="lcolors"></div>
+  <div id="lhost"></div>
+  <button onclick="leaveGame()" style="width:100%">Leave game</button>
+  <div class="muted" style="font-size:.8rem;text-align:center">Leaving does not delete the game. Use the link or code with the same name to come back.</div>
+</div>
+
+<div id="game">
+  <div id="boardwrap"></div>
+  <div id="side">
+    <div class="panel" id="players"></div>
+    <div class="panel" id="controls"></div>
+    <div class="panel" id="tradepanel" style="display:none"></div>
+    <div class="panel"><div class="muted">Your cards</div><div class="hand" id="hand"></div><div id="devs" style="margin-top:6px"></div></div>
+    <div class="panel"><div class="muted">Game log</div><div id="log"></div></div>
+    <div class="panel"><div class="muted">Chat</div><div id="chatlog"></div>
+      <div class="row" style="margin-top:4px"><input id="chatin" style="flex:1" placeholder="Say something..." maxlength="300" onkeydown="if(event.key==='Enter')sendChat()"><button onclick="sendChat()">Send</button></div></div>
+    <div class="panel row"><button id="soundbtn" onclick="toggleSound()"></button><button onclick="leaveGame()" style="margin-left:auto" title="Go back to the start screen. The game is kept; rejoin with the link or code and your name.">🚪 Leave game</button></div>
+    <div class="panel muted" style="font-size:.8rem">Costs: Road = 🌲🧱 · Settlement = 🌲🧱🐑🌾 · City = 🌾🌾⛰️⛰️⛰️ · Dev card = 🐑🌾⛰️. First to 10 points wins.<br>House rules: no robber, no desert, no 2s on the board, always three 5s and three 9s (regular board), no two touching hexes share a number, every port is a 2:1 port for one resource, a roll that pays no one (7, a number not on the board, or one no one has built on) is rolled again; after 3 in a row with no payout, the roller picks a number everyone collects on.</div>
+  </div>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.min.js"></script>
+<script src="game.js?v=2026-11-14-hub"></script>
+<script src="net.js?v=2026-11-14-hub"></script>
+<script>
+const RES=['wood','brick','sheep','wheat','ore'];
+const ICON={wood:'🌲',brick:'🧱',sheep:'🐑',wheat:'🌾',ore:'⛰️'};
+const LABEL={wood:'Wood',brick:'Brick',sheep:'Sheep',wheat:'Wheat',ore:'Ore'};
+const HEXCOL={wood:'#2f7d32',brick:'#c0562f',sheep:'#a5d56a',wheat:'#f2c94c',ore:'#8e9aa6',desert:'#e6d3a3'};
+const COLORS=['#d7263d','#2e86de','#f4a300','#2fa84f','#8e44ad','#e67e22','#16a5a5','#e84393'];
+const K=60;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+
+let S=null,board=null,myPid=ls.get('pid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
+ls.set('pid',myPid);
+let ui={mode:null,modal:null,discard:{},tGive:{},tGet:{},bGive:null,bGet:null,y1:null,y2:null,mono:null};
+let lastCur=null,turnSoundReady=false;
+
+$('name').value=ls.get('name')||'';
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom)$('joincode').value=urlRoom.toUpperCase();
+
+// Messages from the game service (net.js, backed by Supabase)
+function handleMsg(m){
+  if(m.type==='joined'){myPid=m.pid;ls.set('pid',m.pid);ls.set('code',m.code);history.replaceState(null,'','?room='+m.code)}
+  else if(m.type==='board')board=m.board;
+  else if(m.type==='state'){S=m;render()}
+  else if(m.type==='error'){toast(m.text);if(!S){ls.set('code','')}}
+}
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3500)}
+function nameVal(){const n=$('name').value.trim();if(!n){toast('Enter your name first');return null}ls.set('name',n);return n}
+function createRoom(){const n=nameVal();if(n)send({type:'create',name:n,pid:myPid})}
+function joinRoom(){const n=nameVal();const c=$('joincode').value.trim().toUpperCase();if(n&&c)send({type:'join',code:c,name:n,pid:myPid})}
+function leaveGame(){
+  if(S&&S.started&&S.game&&S.game.phase!=='over'&&!confirm('Leave this game on this device? The game is kept, and you can rejoin with the link or code and your name.'))return;
+  ls.set('code','');leaveRoom();S=null;board=null;lastCur=null;turnSoundReady=false;ui.mode=null;ui.modal=null;renderModal.dismissed=null;
+  $('modal').style.display='none';history.replaceState(null,'',location.pathname);$('joincode').value='';document.title='Family Settlers';render();
+}
+function copyLink(){const el=$('llink');el.select();navigator.clipboard&&navigator.clipboard.writeText(el.value);toast('Link copied')}
+function sendChat(){const i=$('chatin');if(i.value.trim())send({type:'chat',text:i.value});i.value=''}
+const act=o=>send({type:'act',...o});
+
+// ---------- dice sound ----------
+let audioCtx=null,soundOn=ls.get('sound')!=='off',lastRollKey=null;
+function unlockAudio(){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+  }catch{}
+}
+['pointerdown','keydown'].forEach(e=>addEventListener(e,unlockAudio));
+function playDice(){
+  if(!soundOn)return;
+  unlockAudio();
+  const c=audioCtx;if(!c||c.state!=='running')return;
+  const sr=c.sampleRate,t0=c.currentTime+.03;
+  const out=c.createGain();out.gain.value=.9;out.connect(c.destination);
+  const noiseBuf=(sec)=>{const n=Math.floor(sr*sec),b=c.createBuffer(1,n,sr),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b};
+  // one knock of a die on a hardwood table: sharp tick + woody low thump with a hollow overtone
+  const knock=(t,vol,pitch)=>{
+    const tick=c.createBufferSource();tick.buffer=noiseBuf(.02);
+    const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;
+    const tg=c.createGain();tg.gain.setValueAtTime(vol*.35,t);tg.gain.exponentialRampToValueAtTime(.001,t+.012);
+    tick.connect(hp);hp.connect(tg);tg.connect(out);tick.start(t);
+    [[1,1,.09],[2.3,.35,.05],[3.7,.15,.03]].forEach(([m,g,dec])=>{
+      const o=c.createOscillator();o.type='sine';
+      o.frequency.setValueAtTime(pitch*m*1.15,t);o.frequency.exponentialRampToValueAtTime(pitch*m,t+.03);
+      const og=c.createGain();og.gain.setValueAtTime(vol*g,t);og.gain.exponentialRampToValueAtTime(.001,t+dec);
+      o.connect(og);og.connect(out);o.start(t);o.stop(t+dec+.02);
+    });
+  };
+  // two dice bounce and settle: gaps shrink, knocks get softer
+  [[0,170],[.035,210]].forEach(([off,pitch])=>{
+    let t=t0+off,gap=.13+Math.random()*.03,v=.95;
+    for(let k=0;k<7;k++){
+      knock(t,v,pitch*(.9+Math.random()*.25));
+      t+=gap;gap*=.68+Math.random()*.08;v*=.62;
+    }
+  });
+  // low rolling rumble as they skitter across the wood
+  const rb=c.createBufferSource();rb.buffer=noiseBuf(.9);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+  const rg=c.createGain();
+  rg.gain.setValueAtTime(0,t0+.12);rg.gain.linearRampToValueAtTime(.18,t0+.3);rg.gain.exponentialRampToValueAtTime(.001,t0+.9);
+  rb.connect(lp);lp.connect(rg);rg.connect(out);rb.start(t0+.12);
+}
+function playChime(){
+  if(!soundOn)return;
+  unlockAudio();
+  const c=audioCtx;if(!c||c.state!=='running')return;
+  const t0=c.currentTime+.02;
+  [[880,0],[1318.5,.11]].forEach(([f,d])=>{
+    const o=c.createOscillator();o.type='sine';o.frequency.value=f;
+    const g=c.createGain();g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.28,t0+d+.012);g.gain.exponentialRampToValueAtTime(.001,t0+d+.45);
+    o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+.5);
+  });
+}
+let lastChatLen=null;
+function checkChatSound(){
+  const n=S.chat.length,prev=lastChatLen;lastChatLen=n;
+  if(prev===null||n<=prev)return;
+  const me=(S.lobby.find(p=>p.id===S.you)||{}).name;
+  if(S.chat.slice(prev).some(m=>m.name!==me))playChime();
+}
+function updateSoundBtn(){const b=$('soundbtn');if(b)b.textContent=soundOn?'🔔 Sound on':'🔕 Sound off'}
+function toggleSound(){soundOn=!soundOn;ls.set('sound',soundOn?'on':'off');updateSoundBtn();if(soundOn)playChime()}
+function checkDiceSound(g){
+  const prev=lastRollKey;lastRollKey=g.rollSeq;
+  if(prev!==null&&g.rollSeq>prev)playDice();
+}
+function tone(c,freq,start,dur,vol){
+  const o=c.createOscillator();o.type='sine';o.frequency.value=freq;
+  const g=c.createGain();
+  g.gain.setValueAtTime(0,start);
+  g.gain.linearRampToValueAtTime(vol,start+.012);
+  g.gain.exponentialRampToValueAtTime(.001,start+dur);
+  o.connect(g);g.connect(c.destination);o.start(start);o.stop(start+dur+.05);
+}
+function readyAudio(){
+  if(!soundOn)return null;
+  unlockAudio();
+  const c=audioCtx;return (c&&c.state==='running')?c:null;
+}
+function playTurnChange(){
+  const c=readyAudio();if(!c)return;
+  const t0=c.currentTime+.02;
+  // short, soft two-note chime when the turn goes to someone else
+  tone(c,659.25,t0,.28,.2);
+  tone(c,987.77,t0+.09,.32,.16);
+}
+function playYourTurn(){
+  const c=readyAudio();if(!c)return;
+  const t0=c.currentTime+.02;
+  // brighter three-note chime when it becomes your turn
+  tone(c,523.25,t0,.35,.28);
+  tone(c,659.25,t0+.12,.4,.3);
+  tone(c,783.99,t0+.24,.55,.32);
+  tone(c,1046.5,t0+.24,.4,.12);
+  try{if(navigator.vibrate)navigator.vibrate([80,50,80,50,160])}catch{}
+}
+function checkTurnSound(g){
+  const cur=g.cur;
+  if(!turnSoundReady){lastCur=cur;turnSoundReady=true;return}
+  if(cur===lastCur)return;
+  lastCur=cur;
+  if(!cur||g.phase==='over')return;
+  if(cur===S.you){toast('Your turn!');playYourTurn()}
+  else playTurnChange();
+}
+
+
+// ---------- rendering ----------
+function render(){
+  $('home').style.display=S?'none':'';
+  $('lobby').style.display=S&&!S.started?'':'none';
+  $('game').style.display=S&&S.started&&S.game&&board?(innerWidth>900?'grid':'block'):'none';
+  if(!S)return;
+  if(!S.started)return renderLobby();
+  if(S.game&&board)renderGame();
+}
+function renderLobby(){
+  $('lcode').textContent=S.code;
+  $('llink').value=new URL('./?room='+S.code,location.href).href;
+  $('lplayers').innerHTML=S.lobby.map(p=>`<div><span class="swatch" style="background:${p.color}"></span><b>${esc(p.name)}</b>${p.id===S.host?' 👑':''}${p.id===S.you?' (you)':''}<span class="muted" style="margin-left:auto">${p.connected?'online':'away'}</span></div>`).join('');
+  const taken=new Set(S.lobby.map(p=>p.color));
+  $('lcolors').innerHTML='<span class="muted">Your color: </span>'+COLORS.map(c=>{
+    const mine=S.lobby.find(p=>p.id===S.you).color===c;
+    return `<span class="swatch ${taken.has(c)&&!mine?'taken':'pick'}" style="background:${c};${mine?'outline:3px solid #000':''}" onclick="send({type:'color',color:'${c}'})"></span>`}).join(' ');
+  $('lhost').innerHTML=S.you===S.host?`<button class="primary" style="width:100%" onclick="send({type:'start'})" ${S.lobby.length<2?'disabled':''}>Start game (${S.lobby.length} player${S.lobby.length>1?'s':''})</button>`:'<div class="muted">Waiting for the host to start...</div>';
+}
+
+function renderGame(){
+  const g=S.game,me=g.me,myTurn=g.cur===S.you&&g.phase!=='over';
+  if(!myTurn){ui.mode=null;if(ui.modal!=='x')ui.modal=null}
+  document.title=(myTurn?'★ Your turn · ':'')+'Family Settlers';
+  checkTurnSound(g);
+  checkDiceSound(g);
+  checkChatSound();
+  renderBoard();
+  renderPlayers();
+  renderControls(myTurn);
+  renderTrade();
+  $('hand').innerHTML=RES.map(r=>`<div class="chip">${ICON[r]}<b>${me.res[r]}</b><span class="muted">${LABEL[r]}</span></div>`).join('');
+  renderDevs(myTurn);
+  const lg=$('log');const atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-8;
+  lg.innerHTML=g.log.map(l=>`<div>${esc(l)}</div>`).join('');if(atBottom)lg.scrollTop=lg.scrollHeight;
+  const cl=$('chatlog');const cb=cl.scrollTop+cl.clientHeight>=cl.scrollHeight-8;
+  cl.innerHTML=S.chat.map(c=>`<div><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join('');if(cb)cl.scrollTop=cl.scrollHeight;
+  renderModal();
+}
+
+function colorOf(pid){return S.game.players[pid].color}
+function renderBoard(){
+  const g=S.game,B=board,me=g.me;
+  let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  for(const v of B.verts){minx=Math.min(minx,v.x);maxx=Math.max(maxx,v.x);miny=Math.min(miny,v.y);maxy=Math.max(maxy,v.y)}
+  const pad=1.4;
+  const vb=[(minx-pad)*K,(miny-pad)*K,(maxx-minx+2*pad)*K,(maxy-miny+2*pad)*K];
+  let s=`<svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#2d6a8a"/>`;
+  // hexes
+  for(const h of B.hexes){
+    const pts=h.verts.map(i=>`${B.verts[i].x*K},${B.verts[i].y*K}`).join(' ');
+    s+=`<polygon points="${pts}" fill="${HEXCOL[h.res]}" stroke="#f5e6b8" stroke-width="3" stroke-linejoin="round"/>`;
+    const cx=h.x*K,cy=h.y*K;
+    if(h.res!=='desert'){
+      s+=`<text x="${cx}" y="${cy-K*.42}" font-size="${K*.34}" text-anchor="middle" style="pointer-events:none">${ICON[h.res]}</text>`;
+      const hot=h.num===6||h.num===8;
+      s+=`<circle cx="${cx}" cy="${cy+K*.08}" r="${K*.3}" fill="#fbf1d2" stroke="#8a7440"/>`;
+      s+=`<text x="${cx}" y="${cy+K*.17}" font-size="${K*.3}" font-weight="bold" text-anchor="middle" fill="${hot?'#c1121f':'#222'}" style="pointer-events:none;font-family:Georgia">${h.num}</text>`;
+      s+=`<text x="${cx}" y="${cy+K*.31}" font-size="${K*.15}" text-anchor="middle" fill="${hot?'#c1121f':'#555'}" style="pointer-events:none">${'•'.repeat(6-Math.abs(7-h.num))}</text>`;
+    }
+  }
+  // ports
+  for(const p of B.ports){
+    const a=B.verts[p.a],b=B.verts[p.b];
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    let dx=mx-p.hx,dy=my-p.hy;const l=Math.hypot(dx,dy);dx/=l;dy/=l;
+    const px=(mx+dx*.8)*K,py=(my+dy*.8)*K;
+    s+=`<line x1="${px}" y1="${py}" x2="${a.x*K}" y2="${a.y*K}" stroke="#e8d9a8" stroke-width="3" stroke-dasharray="4 3"/><line x1="${px}" y1="${py}" x2="${b.x*K}" y2="${b.y*K}" stroke="#e8d9a8" stroke-width="3" stroke-dasharray="4 3"/>`;
+    const gen=p.type==='3:1'||p.type==='2:1';
+    s+=`<circle cx="${px}" cy="${py}" r="${K*.3}" fill="#fff8e4" stroke="#8a7440" stroke-width="2"/>`;
+    s+=`<text x="${px}" y="${py+(gen?K*.07:-K*.02)}" font-size="${gen?K*.2:K*.22}" text-anchor="middle" font-weight="bold" style="pointer-events:none">${gen?p.type:ICON[p.type]}</text>`;
+    if(!gen)s+=`<text x="${px}" y="${py+K*.2}" font-size="${K*.16}" text-anchor="middle" font-weight="bold" style="pointer-events:none">2:1</text>`;
+  }
+  // roads
+  for(const [e,o] of Object.entries(g.roads)){
+    const E=B.edges[e],a=B.verts[E.a],b=B.verts[E.b];
+    s+=`<line x1="${a.x*K}" y1="${a.y*K}" x2="${b.x*K}" y2="${b.y*K}" stroke="#222" stroke-width="12" stroke-linecap="round"/><line x1="${a.x*K}" y1="${a.y*K}" x2="${b.x*K}" y2="${b.y*K}" stroke="${colorOf(o)}" stroke-width="7" stroke-linecap="round"/>`;
+  }
+  // buildings
+  for(const [v,b] of Object.entries(g.buildings)){
+    const V=B.verts[v],c=colorOf(b.owner),u=K*.2;
+    const pts=(b.type==='city'?[[-1.5,.9],[-1.5,-.3],[-.4,-.3],[-.4,-1],[.3,-1.5],[1,-1],[1,-.3],[1.5,-.3],[1.5,.9]]:[[-1,.9],[-1,-.2],[0,-1.1],[1,-.2],[1,.9]]).map(p=>`${V.x*K+p[0]*u},${V.y*K+p[1]*u}`).join(' ');
+    s+=`<polygon points="${pts}" fill="${c}" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>`;
+  }
+  // robber
+  const rh=g.robber===null?null:B.hexes[g.robber];
+  if(rh)s+=`<g style="pointer-events:none"><ellipse cx="${rh.x*K+K*.45}" cy="${rh.y*K+K*.1}" rx="${K*.13}" ry="${K*.2}" fill="#1b1b1b" stroke="#fff" stroke-width="1.5"/><circle cx="${rh.x*K+K*.45}" cy="${rh.y*K-K*.13}" r="${K*.1}" fill="#1b1b1b" stroke="#fff" stroke-width="1.5"/></g>`;
+  // interactive overlays
+  const L=me.legal,mc=colorOf(S.you);
+  if(L&&g.cur===S.you){
+    const setup=g.phase==='setup';
+    let vs=[],es=[],hs=[],vact='';
+    if(setup){vs=L.settlement;es=L.road;vact='place_settlement'}
+    else if(g.sub==='pick'){/* choosing a number: nothing to click on the board */}
+  else if(g.sub==='robber')hs=L.hexes;
+    else if(g.sub==='roadbuilding')es=L.road;
+    else if(!g.sub&&g.rolled){
+      if(ui.mode==='road')es=L.road;
+      if(ui.mode==='settlement'){vs=L.settlement;vact='build_settlement'}
+      if(ui.mode==='city'){vs=L.city;vact='build_city'}
+    }
+    if(g.sub==='roadbuilding'||es.length)var eact=setup?'place_road':'build_road';
+    for(const e of es){const E=B.edges[e],a=B.verts[E.a],b=B.verts[E.b];
+      s+=`<line class="hl" x1="${a.x*K}" y1="${a.y*K}" x2="${b.x*K}" y2="${b.y*K}" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".8"/><line x1="${a.x*K}" y1="${a.y*K}" x2="${b.x*K}" y2="${b.y*K}" stroke="transparent" stroke-width="26" stroke-linecap="round" style="cursor:pointer" onclick="act({a:'${eact}',e:${e}})"/>`}
+    for(const v of vs){const V=B.verts[v];
+      s+=`<circle class="hl" cx="${V.x*K}" cy="${V.y*K}" r="${K*.17}" fill="#fff" stroke="${mc}" stroke-width="4"/><circle cx="${V.x*K}" cy="${V.y*K}" r="${K*.3}" fill="transparent" style="cursor:pointer" onclick="act({a:'${vact}',v:${v}})"/>`}
+    for(const hid of hs){const h=B.hexes[hid];
+      s+=`<circle class="hl" cx="${h.x*K}" cy="${h.y*K}" r="${K*.7}" fill="#000" opacity=".35" style="cursor:pointer" onclick="act({a:'move_robber',hex:${hid}})"/>`}
+  }
+  $('boardwrap').innerHTML=s+'</svg>';
+}
+
+function renderPlayers(){
+  const g=S.game;
+  $('players').innerHTML=g.order.map(p=>{
+    const q=g.players[p];
+    const badges=(g.longest===p?` <span title="Longest Road">🛣️</span>`:'')+(g.army===p?` <span title="Largest Army">⚔️</span>`:'');
+    const rr=g.phase==='order'&&g.ro.rolls[p]?` 🎲${g.ro.rolls[p][0]+g.ro.rolls[p][1]}`:(g.phase==='order'&&g.ro.active.includes(p)?' ⏳':'');
+    const pend=rr+(g.sub==='discard'&&g.pending[p]?' ⏳discard':'');
+    return `<div class="pl ${g.cur===p?'turn':''} ${q.connected?'':'off'}"><span class="swatch" style="background:${q.color};width:18px;height:18px"></span><span class="nm"><b>${esc(q.name)}</b>${p===S.you?' (you)':''}${badges}${pend}${q.connected?'':' 💤'}</span><span class="st">⭐${q.vp} 🃏${q.cards} 📜${q.devCount} ⚔${q.knights} 🛣${q.roadLen}${q.streak?' 🎰'+q.streak:''}</span></div>`}).join('')+
+  `<div class="muted" style="font-size:.75rem;margin-top:4px">⭐ points (hidden VP cards not shown) · 🃏 cards · 📜 dev cards · ⚔ knights played · 🛣 longest road · 🎰 7s in a row · Dev deck: ${g.deckLeft}</div>`;
+}
+
+const DICE='⚀⚁⚂⚃⚄⚅';
+function renderControls(myTurn){
+  const g=S.game,me=g.me,cur=g.players[g.cur];
+  const afford=c=>RES.every(r=>me.res[r]>=(c[r]||0));
+  const free=!g.sub&&g.rolled&&myTurn;
+  let st='';
+  if(g.phase==='order'){const mine=g.ro.active.includes(S.you)&&!g.ro.rolls[S.you];st=mine?'Roll the dice to see who goes first':'Waiting for others to roll for turn order...'}
+  else if(g.phase==='over')st=`🏆 ${esc(g.players[g.winner].name)} wins!`;
+  else if(g.phase==='setup')st=myTurn?(g.setup.step==='settlement'?'Place a settlement on a highlighted spot':'Now place a road next to it'):`${esc(cur.name)} is placing a starting piece...`;
+  else if(g.sub==='discard')st=g.pending[S.you]?'You must discard cards':'Waiting for discards...';
+  else if(g.sub==='robber')st=myTurn?'Move the robber: click a hex':`${esc(cur.name)} is moving the robber`;
+  else if(g.sub==='steal')st=myTurn?'Choose who to steal from':`${esc(cur.name)} is stealing...`;
+  else if(g.sub==='pick')st=myTurn?'🎰 3 rolls with no payout! Choose a number for everyone':`🎰 3 rolls with no payout. ${esc(cur.name)} is choosing a number for everyone...`;
+  else if(g.sub==='roadbuilding')st=myTurn?`Place ${g.rb} free road${g.rb>1?'s':''}`:`${esc(cur.name)} is building roads`;
+  else st=myTurn?(g.rolled?'Your turn: build, trade, or end turn':'Your turn: roll the dice'):`${esc(cur.name)}'s turn`;
+  let h=`<div class="status">${st}</div>`;
+  if(g.dice)h+=`<div class="dice" title="${g.dice[0]+g.dice[1]}">${DICE[g.dice[0]-1]}${DICE[g.dice[1]-1]} <span style="font-size:1.2rem">= ${g.dice[0]+g.dice[1]}</span></div>`;
+  if(g.rolls&&g.rolls.length>1)h+=`<div class="muted" style="font-size:.85rem">Rolls this turn: ${g.rolls.map((n,i)=>n+(i<g.rolls.length-1||g.sub==='pick'?' ✗':' ✓')).join(' → ')} <span title="✗ = no one collected, rolled again">(✗ = no payout)</span></div>`;
+  if(g.phase==='order'&&g.ro.active.includes(S.you)&&!g.ro.rolls[S.you])h+=`<div class="btns" style="margin-top:6px"><button class="primary" onclick="act({a:'roll_order'})">🎲 Roll for turn order</button></div>`;
+  if(myTurn&&g.phase==='main'){
+    const m=(k)=>ui.mode===k?'active':'';
+    h+=`<div class="btns" style="margin-top:6px">`;
+    if(!g.rolled&&!g.sub)h+=`<button class="primary" onclick="act({a:'roll'})">🎲 Roll dice</button>`;
+    h+=`<button class="${m('road')}" ${free&&afford({wood:1,brick:1})?'':'disabled'} onclick="setMode('road')">Road</button>`;
+    h+=`<button class="${m('settlement')}" ${free&&afford({wood:1,brick:1,sheep:1,wheat:1})?'':'disabled'} onclick="setMode('settlement')">Settlement</button>`;
+    h+=`<button class="${m('city')}" ${free&&afford({wheat:2,ore:3})?'':'disabled'} onclick="setMode('city')">City</button>`;
+    h+=`<button ${free&&afford({sheep:1,wheat:1,ore:1})&&g.deckLeft?'':'disabled'} onclick="act({a:'buy_dev'})">Dev card</button>`;
+    h+=`<button ${free?'':'disabled'} onclick="openModal('trade')">Trade players</button>`;
+    h+=`<button ${free?'':'disabled'} onclick="openModal('bank')">Trade bank</button>`;
+    if(g.sub==='roadbuilding')h+=`<button onclick="act({a:'finish_roads'})">Done building roads</button>`;
+    h+=`<button class="primary" ${free?'':'disabled'} onclick="ui.mode=null;act({a:'end_turn'})">End turn</button></div>`;
+  }
+  $('controls').innerHTML=h;
+}
+function setMode(k){ui.mode=ui.mode===k?null:k;renderGame()}
+function openModal(k){ui.modal=k;ui.tGive={};ui.tGet={};ui.bGive=null;ui.bGet=null;ui.y1=ui.y2=ui.mono=null;renderModal()}
+function closeModal(){ui.modal=null;renderModal()}
+
+function renderDevs(myTurn){
+  const g=S.game,me=g.me;
+  const by={};me.dev.forEach(d=>{by[d.type]=by[d.type]||{n:0,ok:0};by[d.type].n++;if(d.playable)by[d.type].ok++});
+  const NAME={knight:'⚔️ Knight',roadbuilding:'🛣️ Road Building',yearofplenty:'🎁 Year of Plenty',monopoly:'💰 Monopoly',vp:'⭐ Victory Point'};
+  let h='';
+  for(const t of Object.keys(by)){
+    const can=myTurn&&g.phase==='main'&&!g.sub&&!g.devPlayed&&by[t].ok>0&&(t==='knight'||g.rolled)&&t!=='vp';
+    h+=`<div class="row" style="justify-content:space-between;padding:2px 0"><span>${NAME[t]} ×${by[t].n}${t!=='vp'&&by[t].ok<by[t].n?` <span class="muted">(${by[t].n-by[t].ok} new)</span>`:''}</span>${t==='vp'?'<span class="muted">counts automatically</span>':`<button ${can?'':'disabled'} onclick="playDev('${t}')">Play</button>`}</div>`}
+  $('devs').innerHTML=h;
+}
+function playDev(t){
+  if(t==='yearofplenty'||t==='monopoly')return openModal(t);
+  act({a:'play_dev',card:t});
+}
+
+function renderTrade(){
+  const g=S.game,t=g.trade,el=$('tradepanel');
+  if(!t){el.style.display='none';return}
+  el.style.display='';
+  const fmt=o=>RES.filter(r=>o[r]).map(r=>`${o[r]}${ICON[r]}`).join(' ');
+  const from=g.players[t.from];
+  let h=`<b>${esc(from.name)}</b> offers ${fmt(t.give)} for ${fmt(t.get)}`;
+  if(t.from===S.you){
+    h+=g.order.filter(p=>p!==S.you).map(p=>{
+      const r=t.resp[p];
+      return `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${esc(g.players[p].name)}: ${r===true?'✅ accepted':r===false?'❌ declined':'⏳ thinking'}</span>${r===true?`<button class="primary" onclick="act({a:'trade_confirm',with:'${p}'})">Trade</button>`:''}</div>`}).join('');
+    h+=`<div style="margin-top:6px"><button onclick="act({a:'trade_cancel'})">Cancel offer</button></div>`;
+  }else{
+    const r=t.resp[S.you],ok=RES.every(x=>g.me.res[x]>=(t.get[x]||0));
+    h+=`<div class="row" style="margin-top:6px"><button class="primary" ${ok&&r!==true?'':'disabled'} onclick="act({a:'trade_respond',accept:true})">Accept</button><button ${r===false?'disabled':''} onclick="act({a:'trade_respond',accept:false})">Decline</button>${ok?'':'<span class="muted">You lack the cards</span>'}${r===true?'<span class="muted">Waiting for them to confirm</span>':''}</div>`;
+  }
+  el.innerHTML=h;
+}
+
+// ---------- modals ----------
+function ctr(kind,r,max){const v=ui[kind][r]||0;return `<div class="ctr"><span class="l">${ICON[r]} ${LABEL[r]}</span><button onclick="adj('${kind}','${r}',-1)">−</button><span class="v">${v}</span><button onclick="adj('${kind}','${r}',1)">+</button>${max!==undefined?`<span class="muted">of ${max}</span>`:''}</div>`}
+function adj(kind,r,d){
+  const max=kind==='tGet'?9:S.game.me.res[r];
+  ui[kind][r]=Math.max(0,Math.min(max,(ui[kind][r]||0)+d));
+  renderModal();
+}
+function sum(o){return RES.reduce((s,r)=>s+(o[r]||0),0)}
+function renderModal(){
+  const g=S.game,me=g.me,box=$('mbox'),M=$('modal');
+  let h=null;
+  if(g.winner){
+    h=`<h2>🏆 ${esc(g.players[g.winner].name)} wins!</h2>`+g.order.slice().sort((a,b)=>g.finalVp[b]-g.finalVp[a]).map(p=>`<div class="row"><span class="swatch" style="background:${colorOf(p)}"></span><b>${esc(g.players[p].name)}</b><span style="margin-left:auto">${g.finalVp[p]} points</span></div>`).join('')+
+      (S.you===S.host?`<p><button class="primary" onclick="send({type:'reset'})">Back to waiting room</button></p>`:'<p class="muted">The host can start a new game.</p>')+`<p><button onclick="$('modal').style.display='none'">Look at the board</button></p><p><button onclick="leaveGame()">Leave game (start or join another)</button></p>`;
+    if(renderModal.dismissed===g.winner){M.style.display='none';return}
+    box.innerHTML=h;M.style.display='flex';
+    return;
+  }
+  if(g.sub==='pick'&&g.cur===S.you){
+    const y={};for(const h of board.hexes)for(const v of h.verts){const bd=g.buildings[v];if(bd&&bd.owner===S.you){y[h.num]=y[h.num]||{};y[h.num][h.res]=(y[h.num][h.res]||0)+(bd.type==='city'?2:1)}}
+    h=`<h3>🎰 3 rolls with no payout!</h3><p>Choose a number. Everyone collects as if it was rolled. Below each number is what you would get.</p><div class="row">`+(g.payNums||[2,3,4,5,6,8,9,10,11,12].filter(n=>board.hexes.some(x=>x.num===n))).map(n=>{const o=y[n];return `<button class="sel" style="min-width:64px" onclick="act({a:'pick_number',n:${n}})"><b style="font-size:1.2rem">${n}</b><br><span style="font-size:.8rem">${o?Object.entries(o).map(([r,c])=>c+ICON[r]).join(' '):'<span class=muted>nothing</span>'}</span></button>`}).join('')+`</div>`;
+  }else if(g.sub==='discard'&&g.pending[S.you]){
+    const need=g.pending[S.you],n=sum(ui.discard);
+    h=`<h3>A 7 was rolled</h3><p>Discard ${need} cards (you have ${RES.reduce((s,r)=>s+me.res[r],0)}).</p>`+RES.map(r=>ctr('discard',r,me.res[r])).join('')+`<p><button class="primary" ${n===need?'':'disabled'} onclick="act({a:'discard',res:ui.discard});ui.discard={}">Discard ${n}/${need}</button></p>`;
+  }else if(g.sub==='steal'&&g.cur===S.you){
+    h=`<h3>Steal from whom?</h3>`+g.victims.map(p=>`<p><button style="width:100%" onclick="act({a:'steal',target:'${p}'})"><span class="swatch" style="background:${colorOf(p)}"></span> ${esc(g.players[p].name)} (${g.players[p].cards} cards)</button></p>`).join('');
+  }else if(ui.modal==='trade'){
+    const ok=sum(ui.tGive)&&sum(ui.tGet)&&!RES.some(r=>ui.tGive[r]&&ui.tGet[r]);
+    h=`<h3>Offer a trade to everyone</h3><b>You give</b>`+RES.map(r=>ctr('tGive',r,me.res[r])).join('')+`<b>You want</b>`+RES.map(r=>ctr('tGet',r)).join('')+`<div class="row" style="margin-top:8px"><button class="primary" ${ok?'':'disabled'} onclick="act({a:'trade_offer',give:ui.tGive,get:ui.tGet});closeModal()">Send offer</button><button onclick="closeModal()">Cancel</button></div>`;
+  }else if(ui.modal==='bank'){
+    const rate=ui.bGive?me.rates[ui.bGive]:null;
+    h=`<h3>Trade with the bank</h3><b>Give</b><div>`+RES.map(r=>`<button class="sel ${ui.bGive===r?'on':''}" ${me.res[r]>=me.rates[r]?'':'disabled'} onclick="ui.bGive='${r}';renderModal()">${me.rates[r]} ${ICON[r]}</button>`).join('')+`</div><b>Receive 1</b><div>`+RES.map(r=>`<button class="sel ${ui.bGet===r?'on':''}" ${ui.bGive===r?'disabled':''} onclick="ui.bGet='${r}';renderModal()">${ICON[r]}</button>`).join('')+`</div><p class="muted">Rates shown include your ports.</p><div class="row"><button class="primary" ${ui.bGive&&ui.bGet&&ui.bGive!==ui.bGet?'':'disabled'} onclick="act({a:'bank_trade',give:ui.bGive,get:ui.bGet});closeModal()">Trade</button><button onclick="closeModal()">Cancel</button></div>`;
+  }else if(ui.modal==='yearofplenty'){
+    h=`<h3>Year of Plenty</h3><p>Take any 2 resources.</p><b>First</b><div>`+RES.map(r=>`<button class="sel ${ui.y1===r?'on':''}" onclick="ui.y1='${r}';renderModal()">${ICON[r]}</button>`).join('')+`</div><b>Second</b><div>`+RES.map(r=>`<button class="sel ${ui.y2===r?'on':''}" onclick="ui.y2='${r}';renderModal()">${ICON[r]}</button>`).join('')+`</div><div class="row" style="margin-top:8px"><button class="primary" ${ui.y1&&ui.y2?'':'disabled'} onclick="act({a:'play_dev',card:'yearofplenty',r1:ui.y1,r2:ui.y2});closeModal()">Take them</button><button onclick="closeModal()">Cancel</button></div>`;
+  }else if(ui.modal==='monopoly'){
+    h=`<h3>Monopoly</h3><p>Every other player gives you all their:</p><div>`+RES.map(r=>`<button class="sel ${ui.mono===r?'on':''}" onclick="ui.mono='${r}';renderModal()">${ICON[r]} ${LABEL[r]}</button>`).join('')+`</div><div class="row" style="margin-top:8px"><button class="primary" ${ui.mono?'':'disabled'} onclick="act({a:'play_dev',card:'monopoly',r1:ui.mono});closeModal()">Play it</button><button onclick="closeModal()">Cancel</button></div>`;
+  }
+  if(h===null){M.style.display='none';return}
+  box.innerHTML=h;M.style.display='flex';
+}
+// let the winner screen be dismissed to inspect the board
+const _origHide=null;
+document.addEventListener('click',e=>{
+  if(e.target.textContent==='Look at the board'&&S&&S.game&&S.game.winner){renderModal.dismissed=S.game.winner;$('modal').style.display='none'}
+});
+addEventListener('resize',()=>{if(S)render()});
+updateSoundBtn();
+connect();
+</script>
+</body>
+</html>

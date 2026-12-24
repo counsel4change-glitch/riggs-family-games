@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riggs Family Games</title>
+<meta name="build" content="2026-12-24-home4">
+<script>
+// Old Settlers invite links were https://family-settlers.netlify.app/?room=CODE.
+// Settlers now lives at /settlers/, so send those links (and anything else in the query/hash) there.
+(function(){var q=location.search;if(/[?&]room=/i.test(q)){var p=location.pathname;if(!p.endsWith('/'))p+='/';location.replace(p+'settlers/'+q+location.hash);}})();
+</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Family Games">
+<style>
+:root{--ink:#2b2118;--card:#fffaf0;--line:#e3d3a8;--accent:#b5541c;--muted:#7a6a4a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Segoe UI',serif;background:#f1e6c8;color:var(--ink)}
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px 40px}
+header{text-align:center;margin-bottom:22px}
+header h1{font-size:clamp(1.5rem,7vw,2.1rem);margin:0 0 6px}
+header p{margin:0;color:var(--muted)}
+h2{font-size:1.25rem;margin:26px 0 10px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+a.tile{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 4px 14px #0001;transition:transform .08s,box-shadow .08s}
+a.tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0002}
+a.tile:active{transform:scale(.98)}
+.tile .ic{font-size:2.2rem;line-height:1}
+.tile h3{margin:8px 0 4px;font-size:1.15rem}
+.tile p{margin:0;color:var(--muted);font-size:.92rem}
+.tag{display:inline-block;margin-top:8px;font-size:.75rem;background:#f4e3b5;border-radius:999px;padding:2px 8px;color:#6b4a1f}
+#resume{display:none;background:#fff0b8;border:2px solid #f4a300;border-radius:12px;padding:10px 14px;margin-bottom:6px;text-align:center}
+#resume a{color:var(--accent);font-weight:bold}
+footer{margin-top:30px;text-align:center;color:var(--muted);font-size:.82rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎲 Riggs Family Games</h1>
+    <p>Play together from anywhere. No accounts, no downloads, just share a room code.</p>
+  </header>
+  <div id="resume"></div>
+
+  <h2>Games</h2>
+  <div class="grid">
+    <a class="tile" href="settlers/" id="t-settlers">
+      <div class="ic">🏝️</div>
+      <h3>Family Settlers</h3>
+      <p>Build, trade and settle the island. Our house rules built in.</p>
+      <span class="tag">2 to 8 players · online</span>
+    </a>
+    <a class="tile" href="qwixx/" id="t-qwixx">
+      <div class="ic">🎯</div>
+      <h3>Qwixx</h3>
+      <p>The fast dice game. Everyone keeps their own scorecard on their phone.</p>
+      <span class="tag">2 to 8 players · online</span>
+    </a>
+    <a class="tile" href="sorry/" id="t-sorry">
+      <div class="ic">🔴</div>
+      <h3>Riggs Sorry</h3>
+      <p>Draw a card, slide and bump your way Home. The classic family board game.</p>
+      <span class="tag">2 to 4 players · online</span>
+    </a>
+    <a class="tile" href="uno/" id="t-uno">
+      <div class="ic">🃏</div>
+      <h3>Riggs Uno</h3>
+      <p>Match the color or number, play your Wilds, and don't forget to say UNO!</p>
+      <span class="tag">2 to 8 players · online</span>
+    </a>
+  </div>
+
+  <h2>Solo Player Games</h2>
+  <div class="grid">
+    <a class="tile" href="town/" id="t-town">
+      <div class="ic">🏙️</div>
+      <h3>Hometown Builder</h3>
+      <p>Build your own town from empty land: lay roads, zone homes, shops and industry, and grow it into a metropolis.</p>
+      <span class="tag">1 player · saves on your device</span>
+    </a>
+    <a class="tile" href="jigsaw/" id="t-jigsaw">
+      <div class="ic">🧩</div>
+      <h3>Jigsaw Puzzle</h3>
+      <p>Pick a painted picture or use your own photo, choose 12 to 300 pieces, and snap them together on a felt table.</p>
+      <span class="tag">1 player · saves on your device</span>
+    </a>
+  </div>
+
+  <h2>Forms</h2>
+  <div class="grid">
+    <a class="tile" href="forms/qwixx-scorecard/" id="t-qwixx-sheet">
+      <div class="ic">📝</div>
+      <h3>Qwixx Score Sheet</h3>
+      <p>Tap to mark boxes and it adds up your score. Prints on one page, too.</p>
+      <span class="tag">for playing with real dice</span>
+    </a>
+  </div>
+
+  <footer>Tip: on iPhone, tap Share then "Add to Home Screen" to keep this handy.</footer>
+</div>
+<script>
+// If this phone is in the middle of a game, offer a one-tap way back.
+(function(){
+  function g(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+  var out=[],s=g('code'),q=g('qx_code'),rs=g('sr_code'),un=g('un_code');
+  if(/^[A-Z]{4}$/.test(s))out.push('<a href="settlers/?room='+s+'">Back to your Settlers game ('+s+')</a>');
+  if(/^[A-Z]{4}$/.test(q))out.push('<a href="qwixx/?room='+q+'">Back to your Qwixx game ('+q+')</a>');
+  if(/^[A-Z]{4}$/.test(rs))out.push('<a href="sorry/?room='+rs+'">Back to your Riggs Sorry game ('+rs+')</a>');
+  if(/^[A-Z]{4}$/.test(un))out.push('<a href="uno/?room='+un+'">Back to your Riggs Uno game ('+un+')</a>');
+  if(out.length){var r=document.getElementById('resume');r.innerHTML=out.join('<br>');r.style.display='block';}
+})();
+</script>
+</body>
+</html>

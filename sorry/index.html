@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Riggs Sorry</title>
+<meta name="build" content="2026-11-14-sorry3">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Riggs Sorry">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--text:#2b2b2b;--muted:#6b6b6b;--line:#d8d3c6;--field:#fff;--logc:#444;
+  --red:#cf3d3d;--blue:#2f6fb0;--yellow:#e3a812;--green:#4e9a3a;--ok:#22b14c}
+@media (prefers-color-scheme: dark){:root{--bg:#1b1a17;--card:#24221f;--text:#ececec;--muted:#a3a09a;--line:#3a372f;--field:#2f2d29;--logc:#c9c5bd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:8px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;color:var(--text)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--text);color:var(--card);border-color:var(--text);font-weight:700}
+button.big{font-size:1.15rem;padding:11px 22px}
+input{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field);min-width:0;color:var(--text)}
+.center{max-width:460px;margin:5vh auto;padding:22px;background:var(--card);border-radius:16px;box-shadow:0 4px 20px #0001}
+.center h1{text-align:center;margin:0 0 6px}
+.stack>*{margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:.88rem}
+.code{font:bold 2.4rem monospace;letter-spacing:.3em;text-align:center;border:2px dashed var(--line);border-radius:10px;padding:6px}
+.plist div{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#bbb;display:inline-block;flex-shrink:0}.dot.on{background:#3a3}
+.sw{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #0004;flex-shrink:0}
+.sw.red{background:var(--red)}.sw.blue{background:var(--blue)}.sw.yellow{background:var(--yellow)}.sw.green{background:var(--green)}
+#banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;display:none;width:min(92vw,420px);padding:22px 18px;border-radius:18px;text-align:center;font-size:1.5rem;font-weight:800;color:#fff;background:#2f6fb0;box-shadow:0 12px 40px #0006;cursor:pointer}
+#banner.turn{background:linear-gradient(135deg,#cf3d3d,#e08a1e);font-size:1.7rem;animation:pop .5s ease-out,flash 1s ease-in-out .5s 3}
+#banner.again{background:#2f6fb0;animation:pop .4s ease-out}
+#banner small{display:block;font-size:.85rem;font-weight:600;opacity:.9;margin-top:6px}
+@keyframes pop{0%{transform:translateX(-50%) scale(.5);opacity:0}70%{transform:translateX(-50%) scale(1.08)}100%{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes flash{50%{filter:brightness(1.35)}}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#8b1d1d;color:#fff;padding:8px 16px;border-radius:8px;z-index:40;display:none;max-width:92vw;text-align:center}
+#game{display:none;max-width:560px;margin:0 auto}
+.panel{background:var(--card);border-radius:14px;box-shadow:0 1px 4px #0001;padding:8px 10px;margin-bottom:8px}
+.status{font-weight:700;font-size:1.05rem;text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:.85rem;margin-top:2px;min-height:1.1em}
+.explain{text-align:center;font-size:.95rem;margin-top:4px;font-weight:600}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.btns:empty{display:none}
+#boardwrap{background:var(--card);border-radius:14px;box-shadow:0 1px 4px #0001;padding:4px;margin-bottom:8px}
+#board{display:block;width:100%;height:auto;max-height:calc(100vh - 210px);margin:0 auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#board .tap{cursor:pointer}
+#board .dest{animation:pulse .8s infinite alternate}
+#board .selp{animation:pulse .8s infinite alternate}
+@keyframes pulse{from{opacity:.55}to{opacity:1}}
+table.sc{width:100%;border-collapse:collapse;font-size:.9rem}
+table.sc td{padding:5px 4px;border-bottom:1px solid var(--line)}
+table.sc tr.turn{background:#fff3c4;color:#2b2b2b}
+table.sc tr.me td:nth-child(2){font-weight:700}
+#log{max-height:110px;overflow-y:auto;font-size:.8rem;color:var(--logc)}
+#log div{border-bottom:1px dotted var(--line);padding:2px 0}
+#lastlog{font-size:.82rem;text-align:center;color:var(--muted);margin-top:4px}
+#win{position:fixed;inset:0;background:#0007;z-index:25;display:none;align-items:center;justify-content:center;padding:16px}
+#win .box{background:var(--card);border-radius:18px;padding:22px;text-align:center;max-width:380px;width:100%;box-shadow:0 12px 40px #0006}
+#win h2{margin:0 0 8px;font-size:1.7rem}
+a.back{color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="banner" onclick="hideBanner()"></div>
+<div id="win"><div class="box"><h2 id="wintitle"></h2><div id="winsub" class="muted" style="margin-bottom:14px"></div><div id="winbtns" class="btns"></div></div></div>
+
+<div id="home" class="center stack">
+  <h1>🔴🔵 Riggs Sorry 🟡🟢</h1>
+  <p class="muted" style="text-align:center">The classic slide-and-bump board game. Everyone plays on their own phone. One person starts a game and shares the code.</p>
+  <input id="name" placeholder="Your name" maxlength="16" style="width:100%">
+  <button class="primary" style="width:100%" onclick="createRoom()">Start a new game</button>
+  <div class="muted" style="text-align:center">or join a game someone started</div>
+  <div class="row"><input id="joincode" placeholder="CODE" maxlength="4" style="flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button onclick="joinRoom()">Join</button></div>
+  <div class="muted" style="text-align:center"><a class="back" href="../">&larr; All family games</a></div>
+</div>
+
+<div id="lobby" class="center stack" style="display:none">
+  <h2 style="margin:0">Waiting room</h2>
+  <div class="code" id="lcode"></div>
+  <div class="row"><input id="llink" readonly style="flex:1"><button onclick="copyLink()">Copy link</button></div>
+  <div class="muted">Send the link to your family. 2 to 4 players.</div>
+  <div class="plist" id="lplayers"></div>
+  <div id="lhost"></div>
+  <button onclick="leaveGame()" style="width:100%">Leave</button>
+</div>
+
+<div id="game">
+  <div class="panel">
+    <div class="status" id="status"></div>
+    <div class="explain" id="explain"></div>
+    <div class="sub" id="substatus"></div>
+    <div class="btns" id="actions"></div>
+  </div>
+  <div id="boardwrap"><svg id="board" viewBox="-0.15 -0.15 16.3 16.3" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="lastlog"></div></div>
+  <div class="panel"><table class="sc" id="scores"></table></div>
+  <div class="panel"><div class="muted">Game log</div><div id="log"></div></div>
+  <div class="panel row"><button id="soundbtn" onclick="toggleSound()"></button><button onclick="leaveGame()" style="margin-left:auto">🚪 Leave</button></div>
+  <div class="panel muted" style="font-size:.8rem">How it works: on your turn tap <b>Draw card</b>, then tap a glowing pawn and a green square. Pawns leave Start only with a 1 or 2. Land on someone and they go back to Start (you can't land on your own pawn). Land on the triangle of a slide that isn't your color and you slide to the end, bumping everything on it, even your own pawns. Near the end, pawns turn into their own colored Safety Zone (5 squares) and need the exact count to get Home. 2 = out of Start plus one more space, or forward 2, then draw again. 4 = back 4. 7 = can split between two pawns. 10 = forward 10 or back 1. 11 = forward 11 or swap with another player's pawn. Sorry! = take a pawn from Start and bump someone. If you can't move, your turn passes. First to get all 4 pawns Home wins.</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.min.js"></script>
+<script src="rules.js?v=2026-11-14-sorry3"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+let S=null,myPid=ls.get('sr_pid')||(Math.random().toString(36).slice(2)+Date.now().toString(36));
+ls.set('sr_pid',myPid);
+$('name').value=ls.get('sr_name')||ls.get('qx_name')||ls.get('name')||'';
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom)$('joincode').value=urlRoom.toUpperCase();
+
+function handleMsg(m){
+  if(m.type==='joined'){myPid=m.pid;ls.set('sr_pid',m.pid);ls.set('sr_code',m.code);history.replaceState(null,'','?room='+m.code)}
+  else if(m.type==='state'){S=m;render()}
+  else if(m.type==='error'){toast(m.text);if(!S){ls.set('sr_code','')}}
+}
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3500)}
+function nameVal(){const n=$('name').value.trim();if(!n){toast('Enter your name first');return null}ls.set('sr_name',n);return n}
+function createRoom(){const n=nameVal();if(n)send({type:'create',name:n,pid:myPid})}
+function joinRoom(){const n=nameVal();const c=$('joincode').value.trim().toUpperCase();if(n&&c)send({type:'join',code:c,name:n,pid:myPid})}
+function leaveGame(){
+  if(S&&S.game&&S.game.phase!=='over'&&!confirm('Leave this game on this device? The game is kept; rejoin with the link and your name.'))return;
+  ls.set('sr_code','');leaveRoom();S=null;lastTurnKey=null;lastDraw=null;clearSel();hideBanner();
+  history.replaceState(null,'',location.pathname);$('joincode').value='';render();
+}
+function copyLink(){const el=$('llink');el.select();navigator.clipboard&&navigator.clipboard.writeText(el.value);toast('Link copied')}
+const act=(a,o)=>send({type:'act',a,...(o||{})});
+
+// ---------- sounds (same as Qwixx; iPhone needs one tap first and the silent switch off) ----------
+let audioCtx=null,soundOn=ls.get('sound')!=='off',lastTurnKey=null,lastDraw=null,lastMoveSeq=null;
+function unlockAudio(){try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}}
+['pointerdown','keydown'].forEach(e=>addEventListener(e,unlockAudio));
+function tone(c,f,s,d,v){const o=c.createOscillator();o.type='sine';o.frequency.value=f;const g=c.createGain();g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.012);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.05)}
+function ready(){if(!soundOn)return null;unlockAudio();return audioCtx&&audioCtx.state==='running'?audioCtx:null}
+function playYourTurn(){const c=ready();if(!c)return;const t=c.currentTime+.02;tone(c,523.25,t,.35,.28);tone(c,659.25,t+.12,.4,.3);tone(c,783.99,t+.24,.55,.32);}
+function playCard(){const c=ready();if(!c)return;const t=c.currentTime+.02;tone(c,880,t,.08,.12);tone(c,660,t+.06,.1,.1)}
+function playBump(){const c=ready();if(!c)return;const t=c.currentTime+.02;tone(c,330,t,.18,.22);tone(c,220,t+.12,.3,.22)}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch{}}
+window.__notes=[];
+function showBanner(kind,html,ms){const b=$('banner');b.className=kind;b.innerHTML=html;b.style.display='block';clearTimeout(showBanner.t);showBanner.t=setTimeout(hideBanner,ms||3500);window.__notes.push({kind,text:b.textContent,at:Date.now()})}
+function hideBanner(){const b=document.getElementById('banner');if(b)b.style.display='none'}
+function updateSoundBtn(){$('soundbtn').textContent=soundOn?'🔔 Sound on':'🔕 Sound off'}
+function toggleSound(){soundOn=!soundOn;ls.set('sound',soundOn?'on':'off');updateSoundBtn();if(soundOn)playYourTurn()}
+
+// ---------- board geometry (16x16 cells, track clockwise from the top-left corner) ----------
+const HEX={red:'#cf3d3d',blue:'#2f6fb0',yellow:'#e3a812',green:'#4e9a3a'};
+const TINT={red:'#f6d4d4',blue:'#d3e2f3',yellow:'#f8ebbf',green:'#d8ecd0'};
+function rotCell(x,y,k){for(let i=0;i<k;i++)[x,y]=[15-y,x];return [x,y]}
+function rotPt(x,y,k){for(let i=0;i<k;i++)[x,y]=[16-y,x];return [x,y]}
+const trackCell=a=>rotCell(a%15,0,Math.floor(a/15));
+const safeCell=(ci,n)=>rotCell(2,n,ci);
+const homeC=ci=>rotPt(2.5,7.15,ci), startC=ci=>rotPt(4.5,2.55,ci);
+const SLOT=[[-.42,-.42],[.42,-.42],[-.42,.42],[.42,.42]];
+function locXY(ci,loc,slot){
+  if(loc==='S'||loc==='H'){const [x,y]=loc==='S'?startC(ci):homeC(ci);return [x+SLOT[slot][0],y+SLOT[slot][1]]}
+  const [cx,cy]=loc[0]==='Z'?safeCell(ci,+loc.slice(1)):trackCell(+loc.slice(1));return [cx+.5,cy+.5];
+}
+
+// ---------- move selection ----------
+let sel=[],selPawn=null,choice=null,myMoves=[];
+function clearSel(){sel=[];selPawn=null;choice=null}
+const prefixOk=(m)=>sel.every((s,k)=>m.steps[k]&&m.steps[k].p===s.p&&m.steps[k].to===s.to&&m.steps[k].kind===s.kind);
+function cands(){return myMoves.filter(m=>!m.pass&&m.steps.length>sel.length&&prefixOk(m))}
+function selectablePawns(){return [...new Set(cands().map(m=>m.steps[sel.length].p))]}
+function dests(){if(selPawn===null)return [];return [...new Set(cands().filter(m=>m.steps[sel.length].p===selPawn).map(m=>m.steps[sel.length].to))]}
+function tapPawn(i){
+  const P=S.game.pawns[S.you];if(P[i]==='S')i=P.indexOf('S');
+  if(!selectablePawns().includes(i))return;
+  selPawn=selPawn===i&&selectablePawns().length>1?null:i;choice=null;renderGame();
+}
+function tapDest(to){
+  const k=sel.length,ms=cands().filter(m=>m.steps[k].p===selPawn&&m.steps[k].to===to);
+  const kinds=[...new Map(ms.map(m=>[m.steps[k].kind,m.steps[k]])).values()];
+  if(!kinds.length)return;
+  if(kinds.length>1){choice=kinds;renderGame();return}
+  pickStep(kinds[0]);
+}
+function pickStep(st){
+  choice=null;sel=sel.concat([st]);
+  const done=myMoves.find(m=>!m.pass&&m.steps.length===sel.length&&prefixOk(m));
+  if(done){const steps=sel;clearSel();act('move',{steps});return}
+  const sp=selectablePawns();selPawn=sp.length===1?sp[0]:null;renderGame();
+}
+window.__pick=(i)=>{const m=myMoves[i];if(m)act('move',m.pass?{pass:true}:{steps:m.steps})}; // for testing
+
+// ---------- rendering ----------
+function show(id){['home','lobby','game'].forEach(x=>$(x).style.display=x===id?'block':'none');if(id!=='game')$('win').style.display='none'}
+function render(){
+  if(!S){show('home');document.title='Riggs Sorry';return}
+  if(!S.started||!S.game){clearSel();renderLobby();return}
+  renderGame();
+}
+function renderLobby(){
+  show('lobby');document.title='Riggs Sorry';
+  $('lcode').textContent=S.code;
+  $('llink').value=new URL('./?room='+S.code,location.href).href;
+  $('lplayers').innerHTML=S.lobby.map(p=>`<div><span class="dot ${p.connected?'on':''}"></span><span class="sw ${p.color}"></span>${esc(p.name)}${p.id===S.host?' <span class="muted">(host)</span>':''}${p.id===S.you?' <span class="muted">(you)</span>':''}</div>`).join('');
+  $('lhost').innerHTML=S.you===S.host
+    ?`<button class="primary" style="width:100%" onclick="send({type:'start'})" ${S.lobby.length<2?'disabled':''}>Start game</button>${S.lobby.length<2?'<div class="muted" style="text-align:center;margin-top:6px">Waiting for at least one more player…</div>':''}`
+    :'<div class="muted" style="text-align:center">Waiting for the host to start…</div>';
+}
+function cardSVG(card,g){
+  let h='';
+  const n=g.deck.length;
+  // deck pile (tap to draw when it's your turn)
+  const canDraw=g.phase==='draw'&&R.curId(g)===S.you;
+  h+=`<g ${canDraw?'class="tap" onclick="act(\'draw\')"':''}>`;
+  for(let k=2;k>=0;k--)h+=`<rect x="${5.0+k*.08}" y="${6.0-k*.08}" width="2.3" height="3.3" rx=".25" fill="#2f6fb0" stroke="#fff" stroke-width=".07"/>`;
+  h+=`<text x="6.15" y="7.45" font-size="${canDraw?'.5':'.45'}" font-weight="800" fill="#fff" text-anchor="middle">${canDraw?'TAP TO':'CARDS'}</text><text x="6.15" y="8.05" font-size=".5" font-weight="800" fill="#fff" text-anchor="middle">${canDraw?'DRAW':''}</text><text x="6.15" y="8.85" font-size=".38" fill="#fff" text-anchor="middle">${n} left</text>`;
+  if(canDraw)h+=`<rect x="4.85" y="5.75" width="2.6" height="3.75" rx=".3" fill="none" stroke="var(--ok)" stroke-width=".14" class="dest"/>`;
+  h+='</g>';
+  // face-up card
+  if(card){
+    const sorry=card.v==='S';
+    h+=`<g id="facecard"><rect x="7.9" y="5.6" width="3.1" height="4.4" rx=".3" fill="#fff" stroke="#333" stroke-width=".08"/>`;
+    h+=sorry?`<text x="9.45" y="8.05" font-size=".95" font-weight="900" fill="#cf3d3d" text-anchor="middle">SORRY!</text>`
+      :`<text x="9.45" y="8.6" font-size="2.6" font-weight="900" fill="#2b2b2b" text-anchor="middle">${card.v}</text>`;
+    h+=`<text x="9.45" y="9.7" font-size=".38" fill="#555" text-anchor="middle">${esc(g.names[card.by]||'')}</text></g>`;
+  }else h+=`<text x="9.45" y="8" font-size=".45" fill="#777" text-anchor="middle">No card yet</text>`;
+  return h;
+}
+function boardSVG(g){
+  const me=S.you,myCi=g.colors[me]?R.COLORS.indexOf(g.colors[me]):-1;
+  let h=`<rect x="-.1" y="-.1" width="16.2" height="16.2" rx=".4" fill="#f3ead2" stroke="#b8a67a" stroke-width=".08"/>`;
+  h+=`<rect x="1" y="1" width="14" height="14" fill="#fbf6e8"/>`;
+  for(let a=0;a<60;a++){const [x,y]=trackCell(a);h+=`<rect x="${x+.03}" y="${y+.03}" width=".94" height=".94" rx=".08" fill="#fff" stroke="#c9bb95" stroke-width=".04"/>`}
+  // slides
+  for(const [s,e,ci] of R.SLIDES){
+    const c=HEX[R.COLORS[ci]],[x1,y1]=trackCell(s),[x2,y2]=trackCell(e);
+    h+=`<line x1="${x1+.5}" y1="${y1+.5}" x2="${x2+.5}" y2="${y2+.5}" stroke="${c}" stroke-width=".26" stroke-linecap="round" opacity=".85"/>`;
+    h+=`<circle cx="${x2+.5}" cy="${y2+.5}" r=".26" fill="${c}"/>`;
+    // triangle pointing along the slide
+    const dx=Math.sign(x2-x1),dy=Math.sign(y2-y1),cx=x1+.5,cy=y1+.5,px=-dy,py=dx;
+    h+=`<polygon points="${cx+dx*.34},${cy+dy*.34} ${cx-dx*.28+px*.3},${cy-dy*.28+py*.3} ${cx-dx*.28-px*.3},${cy-dy*.28-py*.3}" fill="${c}"/>`;
+  }
+  // safety zones, start, home
+  R.COLORS.forEach((col,ci)=>{
+    for(let n=1;n<=5;n++){const [x,y]=safeCell(ci,n);h+=`<rect x="${x+.03}" y="${y+.03}" width=".94" height=".94" rx=".08" fill="${TINT[col]}" stroke="${HEX[col]}" stroke-width=".05"/>`}
+    const [hx,hy]=homeC(ci),[sx,sy]=startC(ci);
+    h+=`<circle cx="${hx}" cy="${hy}" r="1.08" fill="${TINT[col]}" stroke="${HEX[col]}" stroke-width=".08"/><text x="${hx}" y="${hy+.16}" font-size=".42" font-weight="700" fill="${HEX[col]}" text-anchor="middle" opacity=".6">HOME</text>`;
+    h+=`<circle cx="${sx}" cy="${sy}" r="1.12" fill="${TINT[col]}" stroke="${HEX[col]}" stroke-width=".08"/><text x="${sx}" y="${sy+.16}" font-size=".42" font-weight="700" fill="${HEX[col]}" text-anchor="middle" opacity=".6">START</text>`;
+  });
+  h+=`<text x="8" y="4.9" font-size=".75" font-weight="900" fill="#b5541c" text-anchor="middle">Riggs Sorry!</text>`;
+  h+=cardSVG(g.card,g);
+  // last move marker
+  if(g.last&&g.last.steps)for(const s of g.last.steps){const ci=R.COLORS.indexOf(g.colors[g.last.by]);const l=g.pawns[g.last.by][s.p];if(l&&l!=='S'&&l!=='H'){const [x,y]=locXY(ci,l,0);h+=`<rect x="${x-.5}" y="${y-.5}" width="1" height="1" rx=".12" fill="none" stroke="#f4a300" stroke-width=".1"/>`}}
+  // pawns
+  const sp=new Set(selectablePawns()),ds=dests();
+  for(const pid of g.order){
+    const col=g.colors[pid],ci=R.COLORS.indexOf(col),P=g.pawns[pid];
+    let sN=0,hN=0;
+    P.forEach((l,i)=>{
+      const slot=l==='S'?sN++:l==='H'?hN++:0,[x,y]=locXY(ci,l,slot);
+      const mine=pid===me,canSel=mine&&(sp.has(i)||(l==='S'&&sp.has(P.indexOf('S'))&&slot===0));
+      const isSel=mine&&selPawn!==null&&(i===selPawn);
+      if(canSel||isSel)h+=`<circle cx="${x}" cy="${y}" r=".5" fill="none" stroke="${isSel?'#111':'var(--ok)'}" stroke-width=".12" class="${isSel?'':'selp'}"/>`;
+      h+=`<g ${canSel?`class="tap pawn mine" onclick="tapPawn(${i})"`:''} data-pid="${pid}" data-i="${i}" data-loc="${l}"><circle cx="${x}" cy="${y}" r=".36" fill="${HEX[col]}" stroke="#fff" stroke-width=".08"/><circle cx="${x-.1}" cy="${y-.1}" r=".11" fill="#fff" opacity=".45"/></g>`;
+    });
+  }
+  // legal destinations (green)
+  for(const to of ds){
+    if(to==='H'){const [x,y]=homeC(myCi);h+=`<circle cx="${x}" cy="${y}" r="1.08" fill="#22b14c55" stroke="var(--ok)" stroke-width=".16" class="tap dest" data-to="H" onclick="tapDest('H')"/>`;continue}
+    const [cx,cy]=to[0]==='Z'?safeCell(myCi,+to.slice(1)):trackCell(+to.slice(1));
+    h+=`<rect x="${cx+.04}" y="${cy+.04}" width=".92" height=".92" rx=".1" fill="#22b14c66" stroke="var(--ok)" stroke-width=".12" class="tap dest" data-to="${to}" onclick="tapDest('${to}')"/>`;
+  }
+  return h;
+}
+function moveWord(st){return st.kind==='swap'?'🔄 Swap places':st.kind==='sorry'?'Sorry! bump':st.kind==='back'?'⬅ Back '+st.n:'➡ Forward '+st.n}
+function renderGame(){
+  show('game');
+  const g=S.game,me=S.you,cur=R.curId(g),isMe=cur===me,curName=esc(g.names[cur]);
+  // ---- notifications ----
+  const turnKey=S.code+':'+g.turnNo;
+  if(g.phase==='draw'&&isMe&&turnKey!==lastTurnKey){
+    showBanner('turn','🎲 Your turn, draw a card!',4000);playYourTurn();buzz([120,60,120,60,240]);
+  }else if(g.phase==='draw'&&isMe&&g.card&&g.card.by===me&&g.card.v===2&&lastDraw!==null&&g.drawSeq!==lastDrawAgain){
+    lastDrawAgain=g.drawSeq;showBanner('again','You drew a 2.<small>Draw again!</small>',2500);playYourTurn();
+  }
+  if(g.phase!=='over')lastTurnKey=turnKey;
+  if(lastDraw!==null&&g.drawSeq>lastDraw)playCard();
+  if(lastMoveSeq!==null&&g.moveSeq>lastMoveSeq&&g.log.length&&/bumped|Sorry/.test(g.log[g.log.length-1]))playBump();
+  if(lastDraw!==null&&g.drawSeq!==lastDraw||lastMoveSeq!==null&&g.moveSeq!==lastMoveSeq)clearSel();
+  lastDraw=g.drawSeq;lastMoveSeq=g.moveSeq;
+  document.title=g.phase==='over'?'Riggs Sorry':(isMe?(g.phase==='draw'?'🎲 Your turn!':'👆 Your move · Riggs Sorry'):'Riggs Sorry');
+  myMoves=isMe&&g.phase==='move'?R.moves(g,me):[];
+  if(!myMoves.length)clearSel();
+  if(myMoves.length&&selPawn===null&&!sel.length){const sp=selectablePawns();if(sp.length===1)selPawn=sp[0]}
+  const card=g.card,cn=card?R.cardName(card.v):'';
+  let st='',sub='',btn='',ex=card&&g.phase!=='over'?(card.v==='S'?'':'Card '+cn+': ')+R.TEXT[card.v]:'';
+  if(g.phase==='over'){
+    st='🏁 Game over';
+  }else if(g.phase==='draw'){
+    if(isMe){st=card&&card.by===me&&card.v===2&&!card.noMove?'You drew a 2: draw again!':'Your turn: draw a card!';btn=`<button class="primary big" onclick="act('draw')">🃏 Draw card</button>`}
+    else st=curName+"'s turn to draw…";
+    if(card&&card.noMove)sub=esc(g.names[card.by])+' had no legal move with the '+cn+(card.v===2?', so they draw again.':', so the turn passed.');
+    else if(card&&g.log.length)sub=esc(g.log[g.log.length-1]);
+  }else{
+    if(isMe){
+      const pass=myMoves.find(m=>m.pass);
+      if(choice){st='Which one?';btn=choice.map((c,k)=>`<button class="primary" onclick="pickStep(choice[${k}])">${moveWord(c)}</button>`).join('')}
+      else if(sel.length){st='Now move your other pawn '+(7-sel[0].n);sub='Tap the green square.'}
+      else if(selPawn===null){st='Tap a glowing pawn to move';sub=card.v===7?'You can move one pawn 7, or split 7 between two pawns.':''}
+      else{st='Tap a green square';sub=card.v===7?'Go all 7, or stop early and move another pawn the rest.':(dests().length>1?'This pawn has more than one choice.':'')}
+      if(pass&&!sel.length)btn+=`<button onclick="act('move',{pass:true})">Don't swap, end turn</button>`;
+      if((sel.length||selPawn!==null)&&selectablePawns().length+sel.length>1)btn+=`<button onclick="clearSel();renderGame()">Start over</button>`;
+    }else{st=curName+' drew '+(card.v==='S'?'a Sorry!':'a '+cn)+'…';sub='Waiting for '+curName+' to move.'}
+  }
+  if(g.phase!=='over'&&S.you===S.host&&!isMe)btn+=` <button onclick="if(confirm('Skip ${curName}\\'s turn?'))act('skip')">Skip ${curName}</button>`;
+  $('status').innerHTML=st;$('substatus').innerHTML=sub;$('explain').innerHTML=esc(ex);$('actions').innerHTML=btn;
+  $('board').innerHTML=boardSVG(g);
+  $('lastlog').textContent=g.phase==='move'||!g.log.length?'':g.log[g.log.length-1];
+  const on=Object.fromEntries(S.lobby.map(p=>[p.id,p.connected]));
+  $('scores').innerHTML=g.order.map(id=>{const P=g.pawns[id];const home=P.filter(l=>l==='H').length,start=P.filter(l=>l==='S').length;
+    return `<tr class="${id===cur&&g.phase!=='over'?'turn':''} ${id===me?'me':''}"><td style="width:22px"><span class="sw ${g.colors[id]}"></span></td><td><span class="dot ${on[id]?'on':''}"></span> ${esc(g.names[id])}${id===me?' (you)':''}</td><td class="muted">Start ${start}</td><td><b>Home ${home}/4</b></td></tr>`}).join('');
+  $('log').innerHTML=g.log.slice(-40).reverse().map(l=>`<div>${esc(l)}</div>`).join('');
+  // winner screen
+  const w=$('win');
+  if(g.phase==='over'){
+    w.style.display=hideWin===S.code+':'+g.turnNo?'none':'flex';
+    $('wintitle').innerHTML=(g.winner===me?'🏆 You win!':'🏆 '+esc(g.names[g.winner])+' wins!');
+    $('winsub').textContent=(g.winner===me?'All 4 of your pawns made it Home.':'All 4 '+R.NAMES[g.colors[g.winner]]+' pawns made it Home.');
+    $('winbtns').innerHTML=(S.you===S.host?`<button class="primary big" onclick="send({type:'reset'})">Play again</button>`:'<div class="muted">Waiting for the host to start a new game…</div>')+`<button onclick="hideWin=S.code+':'+S.game.turnNo;$('win').style.display='none'">See board</button>`;
+    if(!renderGame.wonShown||renderGame.wonShown!==S.code+g.turnNo){renderGame.wonShown=S.code+g.turnNo;if(g.winner===me)playYourTurn()}
+  }else{w.style.display='none';renderGame.wonShown=null}
+  updateSoundBtn();
+}
+let lastDrawAgain=null,hideWin=null;
+</script>
+<script src="net.js?v=2026-11-14-sorry3"></script>
+<script>
+updateSoundBtn();
+render();
+connect();
+</script>
+</body>
+</html>
