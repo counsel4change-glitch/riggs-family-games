@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hometown Builder</title>
-<meta name="build" content="2026-12-21-town4">
+<meta name="build" content="2026-12-25-town5">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <style>
@@ -130,6 +130,7 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
     <option value="land">💎 Land value</option>
     <option value="poll">🏭 Pollution</option>
     <option value="svc">🚓 Services</option>
+    <option value="traffic">🚦 Traffic</option>
   </select>
   <canvas id="mini"></canvas>
 </div>
@@ -147,42 +148,55 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
 const N = 64, HW = 32, HH = 16;
 const K = {
   EMPTY: 0, ROAD: 1, R: 2, C: 3, I: 4, PARK: 5, POWER: 6, WIND: 7, POLICE: 8, FIRE: 9, SCHOOL: 10, STADIUM: 11,
-  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22
+  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22, XWALK: 23, MANSION: 24, CROPS: 25, AIRPORT: 26, TAXI: 27, GAS: 28, EV: 29, WATERPARK: 30, PICNIC: 31, HILL: 32, MOUNTAIN: 33
 };
 const KNAME = [
   'Open land', 'Road', 'Homes', 'Shops', 'Industry', 'Park', 'Power plant', 'Wind turbine',
   'Police station', 'Fire station', 'School', 'Stadium',
-  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path'
+  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path', 'Crosswalk', "Mayor's Mansion", 'Crops', 'Airport', 'Taxi company', 'Gas station & mart', 'EV charging station', 'Waterpark', 'Picnic park', 'Hills', 'Mountain'
 ];
 const SIZE = { [K.POWER]: 2, [K.STADIUM]: 2, [K.MALL]: 2, [K.FACTORY]: 2, [K.DEALER]: 2 };
+// town5: rectangular footprints [w, h] (w along +x, h along +y)
+const DIMS = { [K.POWER]: [2, 2], [K.STADIUM]: [2, 2], [K.MALL]: [2, 2], [K.FACTORY]: [2, 2], [K.DEALER]: [2, 2], [K.MANSION]: [2, 2], [K.AIRPORT]: [2, 8], [K.TAXI]: [2, 1], [K.GAS]: [2, 2], [K.WATERPARK]: [2, 2] };
 const TOOLS = [
   { id: 'inspect', icon: '🔍', name: 'Look', key: 'q', tip: 'Tap a tile to see what is going on. Drag to move around.' },
   { id: 'pan', icon: '✋', name: 'Move', key: 'h', tip: 'Tap a road, building, zone, park or trees to pick it up, then tap an open tile to put it down. Drag to look around.' },
   { id: 'road', icon: '🛣️', name: 'Road', cost: 10, mode: 'line', key: 'r', tip: 'Drag to lay road. Roads over water become bridges ($50).' },
+  { id: 'widen', icon: '🛣️', name: 'Widen', mode: 'line', tip: 'Drag along a street (or tap one tile) to widen it: 2-lane Street → 4-lane Avenue ($20) → 6-lane Boulevard ($35). Wider streets carry more traffic.' },
   { id: 'bridge', icon: '🌉', name: 'Bridge', cost: 50, mode: 'line', kind: K.BRIDGE, key: 'b', tip: 'Drag across water to build a bridge. Cars drive across; boats cruise underneath.' },
   { id: 'dock', icon: '⛵', name: 'Boat dock', cost: 350, mode: 'one', kind: K.DOCK, tip: 'Place on water next to land. Raises land value and launches sailboats & cruisers.' },
   { id: 'ramp', icon: '🚤', name: 'Boat ramp', cost: 250, mode: 'one', kind: K.RAMP, tip: 'Place on water next to land. Launches motorboats & fishing boats onto the water.' },
-  { id: 'path', icon: '🚶', name: 'Path', cost: 5, mode: 'line', kind: K.PATH, tip: 'Drag to lay a walking path through neighborhoods, parks and along the river. Raises land value a little. People stroll on it; cars do not.' },
+  { id: 'path', icon: '🚶', name: 'Path', cost: 5, mode: 'line', kind: K.PATH, tip: 'Drag to lay a walking path through neighborhoods, parks and along the river. Raises land value a little. Paths run straight in one direction with no branch-offs. Drag a path across a street (or a road across a path) to make a crosswalk. People stroll on it; cars do not.' },
   { id: 'res', icon: '🏠', name: 'Homes', cost: 25, mode: 'rect', kind: K.R, key: '1', tip: 'Drag a box to zone for homes. People move in when there is a road and power.' },
   { id: 'com', icon: '🏪', name: 'Shops', cost: 25, mode: 'rect', kind: K.C, key: '2', tip: 'Drag a box to zone for corner shops and boutiques.' },
   { id: 'office', icon: '🏢', name: 'Offices', cost: 200, mode: 'rect', kind: K.OFFICE, key: '4', tip: 'Modern office building. More commercial jobs and higher taxes; grows taller with high land value.' },
   { id: 'mall', icon: '🛍️', name: 'Mall', cost: 2500, mode: 'one', kind: K.MALL, size: 2, tip: '2×2 Shopping mall. Lots of commercial jobs (140), strong tax income, and boosts nearby land value.' },
   { id: 'dealer', icon: '🚗', name: 'Car dealer', cost: 1400, mode: 'one', kind: K.DEALER, size: 2, tip: '2×2 Car dealership. Glass showroom and a sales lot full of cars. 85 shop jobs, 4 power, no pollution.' },
+  { id: 'taxi', icon: '🚕', name: 'Taxi co.', cost: 900, mode: 'one', kind: K.TAXI, w: 2, h: 1, tip: '2×1 Taxi Company. Dispatch office and a taxi stand. 40 shop jobs, 2 power, no upkeep, no pollution, and a gentle boost to shops. Yellow taxis join the street traffic.' },
+  { id: 'gas', icon: '⛽', name: 'Gas & mart', cost: 1100, mode: 'one', kind: K.GAS, size: 2, tip: '2×2 Gas station and convenience store. Fuel canopy, pumps and a lit mart. 55 shop jobs, 3 power, no upkeep, a little local pollution.' },
+  { id: 'ev', icon: '🔌', name: 'EV charge', cost: 450, mode: 'one', kind: K.EV, tip: 'Electric car charging station. 8 shop jobs, 4 power, no upkeep, zero pollution, and a gentle nearby land-value boost.' },
   { id: 'ind', icon: '🏭', name: 'Industry', cost: 25, mode: 'rect', kind: K.I, key: '3', tip: 'Drag a box to zone for workshops and light industry.' },
   { id: 'farm', icon: '🌾', name: 'Farm', cost: 80, mode: 'rect', kind: K.FARM, key: '5', tip: 'Clean rural farm. Steady industrial jobs (16) and ZERO pollution.' },
+  { id: 'crops', icon: '🌽', name: 'Crops', cost: 15, mode: 'rect', kind: K.CROPS, tip: 'Cheap, clean farm fields ($15). 4 farm jobs each, zero pollution, no upkeep, and a little scenic charm. Fields next to a Farm grow extra crops (+2 jobs).' },
   { id: 'warehouse', icon: '📦', name: 'Warehouse', cost: 250, mode: 'rect', kind: K.WAREHOUSE, key: '6', tip: 'Logistics hub. Solid industrial jobs (45) with low pollution.' },
   { id: 'factory', icon: '🏗️', name: 'Factory', cost: 2200, mode: 'one', kind: K.FACTORY, size: 2, tip: '2×2 Heavy factory. Big industrial jobs (160) and tax revenue, but high pollution — place away from homes.' },
   { id: 'wind', icon: '🌬️', name: 'Wind', cost: 400, mode: 'one', kind: K.WIND, key: 'w', tip: 'Powers the whole town from anywhere (+25 power). Clean, no pollution.' },
   { id: 'power', icon: '⚡', name: 'Power plant', cost: 3000, mode: 'one', kind: K.POWER, key: 'e', size: 2, tip: '2×2 Power plant. Powers the whole town from anywhere (+150 power), but pollutes nearby.' },
   { id: 'park', icon: '🌳', name: 'Park', cost: 80, mode: 'rect', kind: K.PARK, key: 'p', tip: 'Parks raise land value so homes and shops grow bigger.' },
+  { id: 'picnic', icon: '🧺', name: 'Picnic park', cost: 75, mode: 'one', kind: K.PICNIC, tip: 'Picnic park with a timber shelter, checkered picnic tables, a grill, shade trees and flowers. Raises nearby land value. $4/month, no power, zero pollution.' },
+  { id: 'waterpark', icon: '🌊', name: 'Waterpark', cost: 3200, mode: 'one', kind: K.WATERPARK, size: 2, tip: '2×2 Waterpark with pools, twisting slides, umbrellas and a ticket booth. 35 leisure jobs, 4 power, $45/month, zero pollution, and a strong nearby land-value boost.' },
   { id: 'tree', icon: '🌲', name: 'Trees', cost: 5, mode: 'rect', key: 't', tip: 'Plant trees on open land.' },
+  { id: 'hills', icon: '⛰️', name: 'Hills', cost: 20, mode: 'rect', kind: K.HILL, tip: 'Drag to shape rolling green hills on open land. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
+  { id: 'mountain', icon: '🏔️', name: 'Mountain', cost: 40, mode: 'rect', kind: K.MOUNTAIN, tip: 'Drag to raise rocky alpine peaks. Neighboring mountain tiles form a range. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
   { id: 'police', icon: '🚓', name: 'Police', cost: 600, mode: 'one', kind: K.POLICE, tip: 'Makes nearby land more valuable.' },
   { id: 'fire', icon: '🚒', name: 'Fire', cost: 600, mode: 'one', kind: K.FIRE, tip: 'Makes nearby land more valuable.' },
   { id: 'school', icon: '🏫', name: 'School', cost: 900, mode: 'one', kind: K.SCHOOL, tip: 'Families love schools. Big land value boost.' },
+  { id: 'mansion', icon: '🏛️', name: 'Mansion', cost: 1500, mode: 'one', kind: K.MANSION, size: 2, tip: "2×2 Mayor's Mansion. A stately landmark that strongly raises nearby land value and town pride. Uses 2 power, $25/month." },
+  { id: 'airport', icon: '✈️', name: 'Airport', cost: 100000, mode: 'one', kind: K.AIRPORT, size: 2, w: 2, h: 8, tip: '2×8 Airport with a long runway, terminal, control tower and hangar. +120 jobs and a big boost to shop demand. Uses 10 power, $200/month, some noise nearby.' },
   { id: 'stadium', icon: '🏟️', name: 'Stadium', cost: 8000, mode: 'one', kind: K.STADIUM, unlock: 2000, size: 2, tip: '2×2 Stadium. Opens at 2,000 people. Boosts shops across town.' },
   { id: 'bulldoze', icon: '🚜', name: 'Bulldoze', cost: 5, mode: 'rect', key: 'x', tip: 'Drag a box to clear anything.' },
 ];
-const UPKEEP = { [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
+const UPKEEP = { [K.WATERPARK]: 45, [K.PICNIC]: 4, [K.MANSION]: 25, [K.AIRPORT]: 200, [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
 const CAP = {
   [K.R]: [0, 10, 40, 120],
   [K.C]: [0, 8, 30, 90],
@@ -193,12 +207,18 @@ const CAP = {
   [K.WAREHOUSE]: [45, 45],
   [K.FACTORY]: [160, 160],
   [K.DEALER]: [85, 85],
+  [K.CROPS]: [4, 4],
+  [K.AIRPORT]: [120, 120],
+  [K.TAXI]: [40, 40],
+  [K.GAS]: [55, 55],
+  [K.EV]: [8, 8],
+  [K.WATERPARK]: [35, 35],
 };
 const POWER_OUT = { [K.POWER]: 150, [K.WIND]: 25 }; // town-wide power grid (town3)
-const CIVIC_USE = { [K.POLICE]: 2, [K.FIRE]: 2, [K.SCHOOL]: 3, [K.STADIUM]: 5 };
+const CIVIC_USE = { [K.MANSION]: 2, [K.AIRPORT]: 10, [K.POLICE]: 2, [K.FIRE]: 2, [K.SCHOOL]: 3, [K.STADIUM]: 5 };
 const ZONE_USE = [1, 1, 2, 4]; // power a zoned tile uses by level: empty lot, small, medium, large
 const OFFICE_USE = [2, 2, 3, 5];
-const BUILDING_USE = { [K.MALL]: 6, [K.FARM]: 1, [K.WAREHOUSE]: 2, [K.FACTORY]: 8, [K.DEALER]: 4 };
+const BUILDING_USE = { [K.WATERPARK]: 4, [K.GAS]: 3, [K.EV]: 4, [K.TAXI]: 2, [K.MALL]: 6, [K.FARM]: 1, [K.WAREHOUSE]: 2, [K.FACTORY]: 8, [K.DEALER]: 4 };
 let powerGrid = { supply: 0, used: 0, short: false };
 const RADIUS = { [K.POLICE]: 9, [K.FIRE]: 9, [K.SCHOOL]: 9, [K.STADIUM]: 14, [K.MALL]: 6, [K.DOCK]: 5, [K.RAMP]: 4 };
 const SPEEDS = [0, 650, 260, 80];
@@ -213,6 +233,8 @@ let ground, trees, kind, level, vari; // per tile
 const anchor = new Int32Array(N * N).fill(-1); // for K.PART tiles, index of anchor tile
 const powered = new Uint8Array(N * N), roadAcc = new Uint8Array(N * N), covP = new Uint8Array(N * N), covF = new Uint8Array(N * N), covS = new Uint8Array(N * N);
 const land = new Float32Array(N * N), poll = new Float32Array(N * N);
+const traffic = new Float32Array(N * N); // town5: traffic load per road tile
+const LANE_CAP = [100, 220, 360], LANE_UPKEEP = [0.25, 0.45, 0.7], WIDEN_COST = [0, 20, 35];
 let grassCol = [];
 let D = { r: 0, c: 0, i: 0 };
 let stats = { pop: 0, jobsC: 0, jobsI: 0, roads: 0, zones: 0, unpowered: 0, noRoad: 0, stadiums: 0, docks: 0, ramps: 0, upkeep: 0 };
@@ -233,42 +255,54 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const idx = (x, y) => y * N + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
 const fmt = (n) => Math.round(n).toLocaleString();
-const isCom = (k) => k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER;
-const isInd = (k) => k === K.I || k === K.FARM || k === K.WAREHOUSE || k === K.FACTORY;
+const isCom = (k) => k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER || k === K.TAXI || k === K.GAS || k === K.EV || k === K.WATERPARK;
+const isInd = (k) => k === K.I || k === K.FARM || k === K.WAREHOUSE || k === K.FACTORY || k === K.CROPS;
 const isConsumer = (k) => k === K.R || isCom(k) || isInd(k);
 function kindSize(k) { return SIZE[k] || 1; }
+function kindDims(k) { const d = DIMS[k]; return d ? { w: d[0], h: d[1] } : { w: 1, h: 1 }; }
+function isMulti(k) { const d = kindDims(k); return d.w > 1 || d.h > 1; }
+function dimsLabel(d) { return d.w + '×' + d.h; }
 function anchorOf(i) { return kind[i] === K.PART && anchor[i] >= 0 ? anchor[i] : i; }
-function tileSize(i) {
-  const a = anchorOf(i), k = kind[a], sz = kindSize(k);
-  if (sz <= 1) return 1;
+// actual footprint of the building at i; legacy saves whose 2x2 parts are missing fall back to 1x1
+function tileDims(i) {
+  const a = anchorOf(i), k = kind[a], d = kindDims(k);
+  if (d.w === 1 && d.h === 1) return { w: 1, h: 1 };
   const ax = a % N, ay = (a / N) | 0;
-  for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) {
     if (!dx && !dy) continue;
-    if (!inb(ax + dx, ay + dy)) return 1;
+    if (!inb(ax + dx, ay + dy)) return { w: 1, h: 1 };
     const j = idx(ax + dx, ay + dy);
-    if (kind[j] !== K.PART || anchor[j] !== a) return 1;
+    if (kind[j] !== K.PART || anchor[j] !== a) return { w: 1, h: 1 };
   }
-  return sz;
+  return d;
 }
+function tileSize(i) { const d = tileDims(i); return Math.max(d.w, d.h); }
 function buildingTiles(i) {
-  const a = anchorOf(i), sz = tileSize(a), ax = a % N, ay = (a / N) | 0, out = [];
-  for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) out.push(idx(ax + dx, ay + dy));
+  const a = anchorOf(i), d = tileDims(a), ax = a % N, ay = (a / N) | 0, out = [];
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) out.push(idx(ax + dx, ay + dy));
   return out;
 }
-function frontTileOf(ax, ay, sz) {
-  if (sz <= 1) return idx(ax, ay);
-  const dx = (rot === 0 || rot === 1) ? sz - 1 : 0;
-  const dy = (rot === 0 || rot === 3) ? sz - 1 : 0;
-  return idx(ax + dx, ay + dy);
+// front-most tile of the footprint in the current view rotation (drawn last, so the whole building sorts correctly)
+function frontTileOf(ax, ay, d) {
+  if (typeof d === 'number') d = { w: d, h: d };
+  let best = idx(ax, ay), bd = -Infinity;
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) {
+    const dep = viewDepth(ax + dx, ay + dy);
+    if (dep > bd) { bd = dep; best = idx(ax + dx, ay + dy); }
+  }
+  return best;
 }
+// K.PART offset encoding: legacy town3/town4 saves use (dy << 2) | dx (2x2 only);
+// town5 writes 0x80 | (dy << 4) | dx, which supports up to 16x16 footprints in one byte.
+function partOffset(v) { return (v & 0x80) ? [v & 15, (v >> 4) & 7] : [v & 3, (v >> 2) & 3]; }
 function rebuildAnchors() {
   anchor.fill(-1);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = idx(x, y);
     if (kind[i] !== K.PART) continue;
-    const dx = vari[i] & 3, dy = (vari[i] >> 2) & 3;
+    const [dx, dy] = partOffset(vari[i]);
     const ax = x - dx, ay = y - dy;
-    if ((dx || dy) && inb(ax, ay) && kindSize(kind[idx(ax, ay)]) > 1) anchor[i] = idx(ax, ay);
+    if ((dx || dy) && inb(ax, ay) && isMulti(kind[idx(ax, ay)])) anchor[i] = idx(ax, ay);
     else { kind[i] = K.EMPTY; level[i] = 0; vari[i] = 0; }
   }
 }
@@ -278,12 +312,12 @@ function clearBuildingAt(i) {
   if (selected >= 0 && tiles.includes(selected)) selected = -1;
 }
 function placeFootprint(ax, ay, k, lv, vr, sz) {
-  const a = idx(ax, ay);
-  for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
+  const a = idx(ax, ay), d = kindDims(k);
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) {
     const j = idx(ax + dx, ay + dy);
     trees[j] = 0;
     if (!dx && !dy) { kind[j] = k; level[j] = lv; vari[j] = vr; anchor[j] = -1; }
-    else { kind[j] = K.PART; level[j] = 0; vari[j] = (dy << 2) | dx; anchor[j] = a; }
+    else { kind[j] = K.PART; level[j] = 0; vari[j] = 0x80 | (dy << 4) | dx; anchor[j] = a; }
   }
 }
 function isShoreWater(x, y) {
@@ -302,8 +336,8 @@ function buildingPowerUse(k, lv) {
   return 0;
 }
 function hasRoadAcc(i) {
-  const a = anchorOf(i), sz = tileSize(a), ax = a % N, ay = (a / N) | 0;
-  for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) if (roadAcc[idx(ax + dx, ay + dy)]) return true;
+  const a = anchorOf(i), dd = tileDims(a), ax = a % N, ay = (a / N) | 0;
+  for (let dy = 0; dy < dd.h; dy++) for (let dx = 0; dx < dd.w; dx++) if (roadAcc[idx(ax + dx, ay + dy)]) return true;
   return false;
 }
 function mulberry32(a) {
@@ -367,6 +401,7 @@ function afterLoad() {
     grassCol.push(`hsl(${94 + h * 6},${44 + h * 4}%,${44 + h * 2.5}%)`);
   }
   rebuildAnchors();
+  normalizePaths();
   cars = []; boats = []; walkers = []; smoke = []; selected = -1; picked = -1; $('info').style.display = 'none';
   dirty = true; miniDirty = true;
   pwrAlert.low = false; pwrAlert.short = false; pwrAlert.shortUsed = 0; pwrAlert.armed = false;
@@ -390,14 +425,16 @@ function recalc() {
   const parkB = new Float32Array(N * N), waterB = new Uint8Array(N * N), stadB = new Uint8Array(N * N), treeB = new Float32Array(N * N);
   const extraB = new Float32Array(N * N);
   const pathB = new Uint8Array(N * N);
+  const scenicB = new Float32Array(N * N);
+  traffic.fill(0);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = idx(x, y), k = kind[i];
     if (k === K.PART) {
       if (ground[i] === 1) area(x, y, 3, (j) => (waterB[j] = 1));
       continue;
     }
-    const sz = tileSize(i), cx = x + (sz - 1) * 0.5, cy = y + (sz - 1) * 0.5;
-    if (k === K.ROAD || k === K.BRIDGE) {
+    const dm = tileDims(i), cx = x + (dm.w - 1) * 0.5, cy = y + (dm.h - 1) * 0.5;
+    if (k === K.ROAD || k === K.BRIDGE || k === K.XWALK) {
       for (let yy = Math.max(0, y - 2); yy <= Math.min(N - 1, y + 2); yy++) for (let xx = Math.max(0, x - 2); xx <= Math.min(N - 1, x + 2); xx++) roadAcc[idx(xx, yy)] = 1;
     } else if (k === K.POLICE) area(cx, cy, RADIUS[k], (j) => (covP[j] = 1));
     else if (k === K.FIRE) area(cx, cy, RADIUS[k], (j) => (covF[j] = 1));
@@ -408,6 +445,15 @@ function recalc() {
     else if (k === K.DOCK) area(cx, cy, RADIUS[k], (j) => (extraB[j] = Math.max(extraB[j], 8)));
     else if (k === K.RAMP) area(cx, cy, RADIUS[k], (j) => (extraB[j] = Math.max(extraB[j], 5)));
     else if (k === K.PATH) area(cx, cy, 2, (j) => (pathB[j] = 1));
+    else if (k === K.MANSION) area(cx, cy, 10, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 14 * (1 - dd / 14))));
+    else if (k === K.CROPS) area(cx, cy, 2, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 2)));
+    else if (k === K.EV) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 3 * (1 - dd / 4))));
+    else if (k === K.WATERPARK) area(cx, cy, 9, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 14 * (1 - dd / 12))));
+    else if (k === K.PICNIC) area(cx, cy, 5, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 9 * (1 - dd / 7))));
+    else if (k === K.HILL) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 4 * (1 - dd / 5))));
+    else if (k === K.MOUNTAIN) area(cx, cy, 5, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 7 * (1 - dd / 7))));
+    if (k === K.AIRPORT) area(cx, cy, 6, (j, dd) => (poll[j] += 14 * (1 - dd / 7)));
+    if (k === K.GAS) area(cx, cy, 2, (j, dd) => (poll[j] += 2 * (1 - dd / 3)));
     if (k === K.I && level[i]) area(cx, cy, 5, (j, d) => (poll[j] += 11 * level[i] * (1 - d / 6)));
     if (k === K.WAREHOUSE) area(cx, cy, 3, (j, d) => (poll[j] += 4 * (1 - d / 4)));
     if (k === K.FACTORY) area(cx, cy, 7, (j, d) => (poll[j] += 35 * (1 - d / 8)));
@@ -418,12 +464,41 @@ function recalc() {
   }
   for (let i = 0; i < N * N; i++) {
     poll[i] = clamp(poll[i], 0, 100);
-    land[i] = clamp(35 + waterB[i] * 14 + Math.min(30, parkB[i]) + Math.min(6, treeB[i]) + covP[i] * 7 + covF[i] * 5 + covS[i] * 10 + stadB[i] * 6 + extraB[i] + pathB[i] * 3 - poll[i] * 0.8, 0, 100);
+    land[i] = clamp(35 + waterB[i] * 14 + Math.min(30, parkB[i]) + Math.min(6, treeB[i]) + covP[i] * 7 + covF[i] * 5 + covS[i] * 10 + stadB[i] * 6 + extraB[i] + pathB[i] * 3 + scenicB[i] - poll[i] * 0.8, 0, 100);
+  computeTraffic();
   }
   powerUp();
   dirty = false;
 }
 // town-wide power grid: every generator adds to the town total, wherever it stands
+// town5: traffic load from nearby homes, jobs and big attractions
+function roadLanes(i) { return Math.min(2, level[i] | 0); }
+function computeTraffic() {
+  traffic.fill(0);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y), k = kind[i];
+    if (k === K.PART || k === K.EMPTY) continue;
+    let load = 0, r = 4;
+    if (k === K.R) load = [0, 10, 40, 120][level[i]] * 0.9;
+    else if (k === K.C || k === K.OFFICE) load = (CAP[k][level[i]] || 0) * 0.8;
+    else if (isInd(k) && k !== K.CROPS) load = (CAP[k][k === K.I ? level[i] : 0] || 0) * 0.6;
+    else if (k === K.MALL || k === K.DEALER) load = CAP[k][0] * 0.9;
+    else if (k === K.STADIUM) { load = 160; r = 7; }
+    else if (k === K.AIRPORT) { load = 420; r = 9; }
+    else if (k === K.MANSION) load = 20;
+    else if (k === K.TAXI) load = 28;
+    if (!load) continue;
+    const d = tileDims(i), cx = x + (d.w - 1) * 0.5, cy = y + (d.h - 1) * 0.5;
+    // spread onto nearby road tiles, closer roads get more
+    const hits = [];
+    area(cx, cy, r, (j, dd) => { if (roadLikeK(kind[j])) hits.push([j, 1 / (1 + dd * 0.6)]); });
+    if (!hits.length) continue;
+    let wsum = 0; for (const [, w] of hits) wsum += w;
+    for (const [j, w] of hits) traffic[j] += load * w / wsum * Math.min(3, 0.8 + hits.length * 0.25);
+  }
+}
+function trafficRatio(i) { return traffic[i] / LANE_CAP[roadLanes(i)]; }
+function trafficWord(i) { const r = trafficRatio(i); return r < 0.6 ? 'Light traffic' : r < 1 ? 'Busy traffic' : 'Heavy traffic — widen to add lanes'; }
 function powerUp() {
   powered.fill(0);
   let supply = 0, used = 0;
@@ -452,16 +527,23 @@ function countStats() {
   for (let i = 0; i < N * N; i++) {
     const k = kind[i];
     if (k === K.PART) continue;
-    if (k === K.ROAD || k === K.BRIDGE) s.roads++;
+    if (k === K.ROAD || k === K.BRIDGE || k === K.XWALK) s.roads++;
     else if (isConsumer(k)) {
       s.zones++;
       if (!powered[i]) s.unpowered++;
       if (!hasRoadAcc(i)) s.noRoad++;
       const lv = (k === K.R || k === K.C || k === K.I || k === K.OFFICE) ? level[i] : 0;
-      const c = CAP[k][lv] || 0;
+      let c = CAP[k][lv] || 0;
+      if (k === K.CROPS) {
+        const fx = i % N, fy = (i / N) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(fx + dx, fy + dy) && kind[idx(fx + dx, fy + dy)] === K.FARM) { c += 2; break; }
+      }
       if (k === K.R) s.pop += c; else if (isCom(k)) s.jobsC += c; else s.jobsI += c;
     }
     if (k === K.STADIUM) s.stadiums++;
+    if (k === K.AIRPORT) { s.airports = (s.airports || 0) + 1; s.jobsC += CAP[K.AIRPORT][0]; }
+    if (k === K.MANSION) s.mansions = (s.mansions || 0) + 1;
+    if (k === K.TAXI) s.taxis = (s.taxis || 0) + 1;
     if (k === K.DOCK) s.docks++;
     if (k === K.RAMP) s.ramps++;
     if (UPKEEP[k]) s.upkeep += UPKEEP[k];
@@ -471,7 +553,7 @@ function countStats() {
 function calcDemand() {
   const p = stats.pop, jobs = stats.jobsC + stats.jobsI, workers = p * 0.55, pen = (G.tax - 7) * 0.06;
   D.r = clamp((jobs - workers + 60) / Math.max(100, p * 0.25) - pen, -1, 1);
-  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1, -1, 1);
+  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1 + (stats.airports || 0) * 0.25 + (stats.mansions || 0) * 0.05 + Math.min(0.12, (stats.taxis || 0) * 0.04), -1, 1);
   D.i = clamp((p * 0.33 - stats.jobsI + 25) / Math.max(50, p * 0.08) - pen, -1, 1);
 }
 function maxLevel(k, i) {
@@ -503,7 +585,9 @@ function tickDay() {
 }
 function budget() {
   const income = Math.round((stats.pop + stats.jobsC * 1.4 + stats.jobsI * 1.1) * G.tax / 100 * 3);
-  const roads = Math.round(stats.roads * 0.4);
+  let roadUp = 0;
+  for (let i = 0; i < N * N; i++) if (kind[i] === K.ROAD || kind[i] === K.XWALK) roadUp += LANE_UPKEEP[roadLanes(i)]; else if (kind[i] === K.BRIDGE) roadUp += 0.4;
+  const roads = Math.round(roadUp);
   return { income, roads, services: stats.upkeep, out: roads + stats.upkeep };
 }
 function monthEnd() {
@@ -528,9 +612,18 @@ function placeCost(t, x, y) {
   if (!inb(x, y)) return null;
   const i = idx(x, y), k = kind[i], water = ground[i] === 1;
   switch (t.id) {
-    case 'road': if (k !== K.EMPTY) return null; return water ? 50 : 10 + treeCost(i);
+    case 'road':
+      if (k === K.PATH && !water) return 10; // road laid across a walking path -> crosswalk
+      if (k !== K.EMPTY) return null; return water ? 50 : 10 + treeCost(i);
     case 'bridge': if (!water || k !== K.EMPTY) return null; return 50;
-    case 'path': if (water || k !== K.EMPTY) return null; return 5 + treeCost(i);
+    case 'widen': {
+      if (k !== K.ROAD && k !== K.XWALK) return null;
+      const lv = roadLanes(i);
+      return lv >= 2 ? null : WIDEN_COST[lv + 1];
+    }
+    case 'path':
+      if (k === K.ROAD && !water) return pathCrossesRoad(x, y) ? 5 : null; // path across a street -> crosswalk
+      if (water || k !== K.EMPTY) return null; return 5 + treeCost(i);
     case 'dock':
     case 'ramp':
       if (!isShoreWater(x, y) || k !== K.EMPTY) return null;
@@ -539,14 +632,14 @@ function placeCost(t, x, y) {
     case 'bulldoze': {
       if (k !== K.EMPTY) {
         const ak = kind[anchorOf(i)];
-        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER) ? 100 : 5;
+        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER || ak === K.MANSION) ? 100 : ak === K.AIRPORT ? 200 : 5;
       }
       return trees[i] ? 5 : null;
     }
     default: {
-      const sz = kindSize(t.kind);
+      const dd = kindDims(t.kind);
       let tc = 0;
-      for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
+      for (let dy = 0; dy < dd.h; dy++) for (let dx = 0; dx < dd.w; dx++) {
         if (!inb(x + dx, y + dy)) return null;
         const j = idx(x + dx, y + dy);
         if (ground[j] === 1 || kind[j] !== K.EMPTY) return null;
@@ -558,26 +651,44 @@ function placeCost(t, x, y) {
 }
 function doPlace(t, x, y) {
   const i = idx(x, y);
+  if (t.id === 'widen') { if ((kind[i] === K.ROAD || kind[i] === K.XWALK) && roadLanes(i) < 2) level[i] = roadLanes(i) + 1; return; }
   if (t.id === 'tree') { trees[i]++; return; }
   if (t.id === 'bulldoze') {
     if (kind[i]) clearBuildingAt(i);
     else trees[i] = 0;
     return;
   }
-  if (t.id === 'path') { trees[i] = 0; kind[i] = K.PATH; level[i] = 0; vari[i] = (Math.random() * 256) | 0; anchor[i] = -1; return; }
+  if (t.id === 'path') {
+    const ax = placeAxis < 0 ? clickPathAxis(x, y, kind[i] === K.ROAD) : placeAxis;
+    if (kind[i] === K.ROAD) { kind[i] = K.XWALK; vari[i] = ax; anchor[i] = -1; return; } // keeps the street's lane level
+    trees[i] = 0; kind[i] = K.PATH; level[i] = 0; vari[i] = ax; anchor[i] = -1; return;
+  }
   if (t.id === 'road') {
+    if (kind[i] === K.PATH) {
+      const pa = vari[i] === 1 ? 1 : 0;
+      const ra = placeAxis < 0 ? 1 - pa : placeAxis;
+      if (ra !== pa) { kind[i] = K.XWALK; level[i] = 0; vari[i] = pa; anchor[i] = -1; return; }
+      // road running along the path replaces it
+    }
     trees[i] = 0;
     kind[i] = ground[i] === 1 ? K.BRIDGE : K.ROAD; level[i] = 0; vari[i] = (Math.random() * 256) | 0; anchor[i] = -1;
     return;
   }
   const sz = kindSize(t.kind);
-  const initLv = (t.kind === K.OFFICE || t.kind === K.FARM || t.kind === K.WAREHOUSE || t.kind === K.MALL || t.kind === K.FACTORY || t.kind === K.DEALER) ? 1 : 0;
+  const initLv = (t.kind === K.OFFICE || t.kind === K.FARM || t.kind === K.WAREHOUSE || t.kind === K.MALL || t.kind === K.FACTORY || t.kind === K.DEALER || t.kind === K.CROPS || t.kind === K.MANSION || t.kind === K.AIRPORT || t.kind === K.TAXI || t.kind === K.GAS || t.kind === K.EV || t.kind === K.WATERPARK || t.kind === K.PICNIC) ? 1 : 0;
   placeFootprint(x, y, t.kind, initLv, (Math.random() * 256) | 0, sz);
 }
 function tilesFor(t, a, b) {
   const out = [];
   if (!a || !b) return out;
   if (t.mode === 'one') { out.push([b.x, b.y]); return out; }
+  if (t.mode === 'line' && t.id === 'path') {
+    // town5: walking paths run straight in ONE direction (no L turns, no branch-offs)
+    const out2 = [];
+    if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) { const sx = Math.sign(b.x - a.x) || 1; for (let x = a.x; ; x += sx) { out2.push([x, a.y]); if (x === b.x) break; } }
+    else { const sy = Math.sign(b.y - a.y) || 1; for (let y = a.y; ; y += sy) { out2.push([a.x, y]); if (y === b.y) break; } }
+    return out2.filter(([x, y]) => inb(x, y));
+  }
   if (t.mode === 'line') {
     // L-shaped: go along the longer axis first, then turn
     const sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
@@ -604,21 +715,86 @@ function planCost(t, list) {
   }
   return { c, n };
 }
+// ===== town5: straight walking paths + crosswalks =====
+let placeAxis = -1; // axis of the drag being applied: 0 = X (east-west), 1 = Y (north-south), -1 = single click
+let applyList = null;
+function listHas(x, y) { return !!applyList && applyList.has(x + ',' + y); }
+function axisOfList(list) {
+  if (!list || list.length < 2) return -1;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of list) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 > x0 && y1 === y0) return 0;
+  if (y1 > y0 && x1 === x0) return 1;
+  return -1;
+}
+function roadLikeK(k) { return k === K.ROAD || k === K.BRIDGE || k === K.XWALK; }
+function roadLikeAt(x, y) { return inb(x, y) && roadLikeK(kind[idx(x, y)]); }
+function walkK(k) { return k === K.PATH || k === K.XWALK; }
+// direction a street runs through tile (x,y): 0 = X, 1 = Y, 2 = both (junction), -1 = none
+function roadAxisAt(x, y) {
+  const ex = roadLikeAt(x + 1, y) || roadLikeAt(x - 1, y) || listHas(x + 1, y) || listHas(x - 1, y);
+  const ey = roadLikeAt(x, y + 1) || roadLikeAt(x, y - 1) || listHas(x, y + 1) || listHas(x, y - 1);
+  return ex && ey ? 2 : ex ? 0 : ey ? 1 : -1;
+}
+function clickPathAxis(x, y, onRoad) {
+  const nb = (dx, dy) => inb(x + dx, y + dy) && walkK(kind[idx(x + dx, y + dy)]) ? (vari[idx(x + dx, y + dy)] === 1 ? 1 : 0) : -1;
+  const w = nb(-1, 0), e = nb(1, 0), n = nb(0, -1), s = nb(0, 1);
+  // continue a straight line first
+  if (w === 0 || e === 0) return 0;
+  if (n === 1 || s === 1) return 1;
+  if (onRoad) { const ra = roadAxisAt(x, y); if (ra === 0 || ra === 1) return 1 - ra; }
+  // beside a perpendicular path: stay parallel to it (never branch off its side)
+  if (w === 1 || e === 1) return 1;
+  if (n === 0 || s === 0) return 0;
+  return 0;
+}
+function pathCrossesRoad(x, y) {
+  const pa = placeAxis < 0 ? clickPathAxis(x, y, true) : placeAxis;
+  const ra = roadAxisAt(x, y);
+  return ra !== pa; // a path running along the street does not pave over it
+}
+// old saves (town4) stored a random number in vari for paths: infer one clean axis per tile
+function normalizePaths() {
+  const isW = (x, y) => inb(x, y) && walkK(kind[idx(x, y)]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y);
+    if (kind[i] === K.XWALK) { vari[i] = vari[i] === 1 ? 1 : 0; continue; }
+    if (kind[i] !== K.PATH || vari[i] === 0 || vari[i] === 1) continue;
+    const cx = (isW(x - 1, y) ? 1 : 0) + (isW(x + 1, y) ? 1 : 0);
+    const cy = (isW(x, y - 1) ? 1 : 0) + (isW(x, y + 1) ? 1 : 0);
+    vari[i] = cy > cx ? 1 : 0;
+  }
+  // second pass: legacy tiles whose only neighbours were perpendicular branches
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y);
+    if (kind[i] !== K.PATH) continue;
+    const same = (xx, yy, ax) => isW(xx, yy) && (vari[idx(xx, yy)] === 1 ? 1 : 0) === ax;
+    const cur = vari[i] === 1 ? 1 : 0;
+    const along = cur === 0 ? (same(x - 1, y, 0) || same(x + 1, y, 0)) : (same(x, y - 1, 1) || same(x, y + 1, 1));
+    if (along) continue;
+    const other = cur === 0 ? (same(x, y - 1, 1) || same(x, y + 1, 1)) : (same(x - 1, y, 0) || same(x + 1, y, 0));
+    if (other) vari[i] = 1 - cur;
+  }
+}
 function apply(t, list) {
   if (t.unlock && G.best < t.unlock) { toast(`🔒 ${t.name} opens when your town reaches ${fmt(t.unlock)} people.`); return; }
   let spent = 0, placed = 0, broke = false;
+  placeAxis = axisOfList(list);
+  applyList = new Set(list.map(([x, y]) => x + ',' + y));
   for (const [x, y] of list) {
     const p = placeCost(t, x, y);
     if (p == null) continue;
     if (G.money - spent < p) { broke = true; break; }
     doPlace(t, x, y); spent += p; placed++;
   }
+  applyList = null; placeAxis = -1;
   if (broke) toast('💸 Not enough money for all of that.');
   else if (!placed) {
     if (t.id === 'dock' || t.id === 'ramp') toast(`Place ${t.name} on water next to land.`);
     else if (t.id === 'bridge') toast('🌉 Place Bridges on water tiles (drag across a river or lake).');
-    else if (t.id === 'path') toast('🚶 Place walking paths on open, dry land.');
-    else if (t.mode === 'one') toast(kindSize(t.kind) > 1 ? `Pick an open 2×2 dry area for ${t.name}.` : 'Pick an open, dry tile for that.');
+    else if (t.id === 'path') toast('🚶 Place walking paths on open, dry land, or drag one across a street to make a crosswalk.');
+    else if (t.id === 'widen') toast('🛣️ Widen works on streets and crosswalks that are not already 6 lanes.');
+    else if (t.mode === 'one') { const dd = kindDims(t.kind); toast(isMulti(t.kind) ? `Pick an open ${dimsLabel(dd)} dry area for ${t.name}.` : 'Pick an open, dry tile for that.'); }
   }
   if (placed) { G.money -= spent; dirty = true; miniDirty = true; recalc(); countStats(); calcDemand(); updateUI(); if (selected >= 0) showInfo(selected); }
 }
@@ -644,7 +820,7 @@ function zoomAt(sx, sy, f) {
   cam.x = w.x - (sx - W / 2) / cam.z; cam.y = w.y - (sy - H / 2) / cam.z; clampCam(); tween = null;
 }
 function flyTo(x, y, z) { tween = { x0: cam.x, y0: cam.y, z0: cam.z, x, y, z: clamp(z, ZMIN, ZMAX), t: 0 }; }
-function tileCenterWorld(i) { const a = anchorOf(i), sz = tileSize(a), x = a % N, y = (a / N) | 0; const [vx, vy] = rotPt(x + sz * 0.5, y + sz * 0.5); return { x: (vx - vy) * HW, y: (vx + vy) * HH }; }
+function tileCenterWorld(i) { const a = anchorOf(i), dd = tileDims(a), x = a % N, y = (a / N) | 0; const [vx, vy] = rotPt(x + dd.w * 0.5, y + dd.h * 0.5); return { x: (vx - vy) * HW, y: (vx + vy) * HH }; }
 
 // ================= drawing primitives =================
 // view rotation: grid point -> view point (the map turns 90 degrees clockwise per step)
@@ -737,15 +913,25 @@ function cyl(cx, cy, r, h, col, z0 = 0, stripes) {
 }
 function tree(gx, gy, s, v) {
   const [bx, by] = P(gx, gy, 0);
-  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(bx, by, 5 * s, 2.5 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(bx - 1 * s, by - 5 * s, 2 * s, 5 * s);
-  const greens = ['#2f7a3a', '#3c8d40', '#28693a', '#4a9a45'];
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(bx + 2.2 * s, by + 0.8 * s, 6.2 * s, 2.8 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(bx - 1 * s, by - 6 * s, 2 * s, 6 * s);
+  ctx.fillStyle = '#835c38'; ctx.fillRect(bx - 1 * s, by - 6 * s, 0.8 * s, 6 * s);
   if (v % 2) {
-    ctx.fillStyle = greens[v % 4]; ctx.beginPath(); ctx.moveTo(bx, by - 20 * s); ctx.lineTo(bx + 6 * s, by - 4 * s); ctx.lineTo(bx - 6 * s, by - 4 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.moveTo(bx, by - 20 * s); ctx.lineTo(bx - 6 * s, by - 4 * s); ctx.lineTo(bx - 1 * s, by - 4 * s); ctx.closePath(); ctx.fill();
+    // layered pine
+    const greens = ['#245f31', '#2f7a3a', '#3a8c40'];
+    for (let L = 0; L < 3; L++) {
+      const top = by - (22 - L * 5) * s, bot = by - (11 - L * 3.4) * s, w = (3.6 + L * 1.6) * s;
+      ctx.fillStyle = greens[L]; ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx + w, bot); ctx.lineTo(bx - w, bot); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx - w, bot); ctx.lineTo(bx - w * 0.25, bot); ctx.closePath(); ctx.fill();
+    }
   } else {
-    ctx.fillStyle = greens[(v + 1) % 4]; ctx.beginPath(); ctx.arc(bx, by - 10 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(bx - 2 * s, by - 12 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+    // multi-lobed deciduous crown
+    const base = ['#2f7a3a', '#3c8d40', '#347f36', '#4a9a45'][v % 4];
+    ctx.fillStyle = shade(base, -0.22);
+    ctx.beginPath(); ctx.arc(bx + 2.4 * s, by - 9 * s, 4.8 * s, 0, Math.PI * 2); ctx.arc(bx - 2.6 * s, by - 8.6 * s, 4.4 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = base;
+    ctx.beginPath(); ctx.arc(bx, by - 11.5 * s, 5.6 * s, 0, Math.PI * 2); ctx.arc(bx - 3.2 * s, by - 9.5 * s, 3.8 * s, 0, Math.PI * 2); ctx.arc(bx + 3.2 * s, by - 10 * s, 3.8 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(bx - 1.8 * s, by - 13.2 * s, 2.8 * s, 0, Math.PI * 2); ctx.fill();
   }
 }
 function treesOn(x, y, n, i) {
@@ -769,29 +955,49 @@ const GLASS = ['#7fa7c9', '#6c95b5', '#8bb7c2', '#7d8fb8'];
 const CARCOL = ['#d7263d', '#2e86de', '#f4a300', '#f5f5f5', '#333a40', '#2fa84f', '#8e44ad', '#16a5a5'];
 const ZONECOL = { [K.R]: ['#a8dc8c', '#2f9e44'], [K.C]: ['#a6cdf5', '#1c7ed6'], [K.I]: ['#f3dd8e', '#d39e00'], [K.OFFICE]: ['#b5d8f5', '#1b6ec2'], [K.FARM]: ['#d6e698', '#8ba82a'], [K.WAREHOUSE]: ['#ead8a2', '#b88b14'] };
 
-function roadAt(x, y) { if (!inb(x, y)) return false; const k = kind[idx(x, y)]; return k === K.ROAD || k === K.BRIDGE; }
+function roadAt(x, y) { if (!inb(x, y)) return false; const k = kind[idx(x, y)]; return k === K.ROAD || k === K.BRIDGE || k === K.XWALK; } // isRoadLike: roads, bridges, crosswalks
 function pathAt(x, y) { return inb(x, y) && kind[idx(x, y)] === K.PATH; }
-function pathLink(x, y) { // paths join other paths, and reach out to roads, parks, docks and ramps
-  if (!inb(x, y)) return false;
-  const k = kind[idx(x, y)];
-  return k === K.PATH || k === K.ROAD || k === K.PARK || k === K.DOCK || k === K.RAMP;
+const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function tileAxis(i) { return vari[i] === 1 ? 1 : 0; }
+// a walker may step from (x,y) by (dx,dy) only along the straight direction of both tiles
+function walkLink(x, y, dx, dy) {
+  if (!inb(x, y) || !inb(x + dx, y + dy)) return false;
+  const a = idx(x, y), b = idx(x + dx, y + dy);
+  if (!walkK(kind[a]) || !walkK(kind[b])) return false;
+  const ax = dx !== 0 ? 0 : 1;
+  return tileAxis(a) === ax && tileAxis(b) === ax;
 }
+function walkNext(x, y) { // neighbours a walker on (x,y) can step to, as [dx,dy]
+  const i = idx(x, y), ax = tileAxis(i);
+  const ds = ax === 0 ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]];
+  return ds.filter(([dx, dy]) => walkLink(x, y, dx, dy));
+}
+function hpoly(pts, fill) { poly(pts.map(([gx, gy, h]) => P(gx, gy, h)), fill); }
 function drawPath(x, y, i, detail) {
-  const n = [pathLink(x + 1, y), pathLink(x - 1, y), pathLink(x, y + 1), pathLink(x, y - 1)];
-  if (!n.some(Boolean)) n[0] = n[1] = true; // lone tile: short east-west stretch
+  const ax = tileAxis(i);
+  // straight strip along the tile's own axis only: no side stubs toward roads, parks, docks, ramps or parallel paths
+  const linked = (dx, dy) => walkLink(x, y, dx, dy);
   const strip = (w, col) => {
     const a = 0.5 - w, b = 0.5 + w;
-    gpoly(x, y, [[a, a], [b, a], [b, b], [a, b]], col);
-    if (n[0]) gpoly(x, y, [[0.5, a], [1, a], [1, b], [0.5, b]], col);
-    if (n[1]) gpoly(x, y, [[0, a], [0.5, a], [0.5, b], [0, b]], col);
-    if (n[2]) gpoly(x, y, [[a, 0.5], [b, 0.5], [b, 1], [a, 1]], col);
-    if (n[3]) gpoly(x, y, [[a, 0], [b, 0], [b, 0.5], [a, 0.5]], col);
+    if (ax === 0) gpoly(x, y, [[0, a], [1, a], [1, b], [0, b]], col);
+    else gpoly(x, y, [[a, 0], [b, 0], [b, 1], [a, 1]], col);
   };
-  strip(0.2, '#b9a47c');   // edging
-  strip(0.16, '#e3cfa3');  // warm sandstone paving
+  strip(0.2, '#a8926a');   // edging
+  strip(0.165, '#e6d2a6'); // warm sandstone paving
   if (detail) {
-    ctx.fillStyle = 'rgba(150,120,80,.35)';
-    for (let k = 0; k < 3; k++) { const h = hash(i, 20 + k); const [px, py] = P(x + 0.38 + h * 0.24, y + 0.3 + ((h * 7) % 1) * 0.4); ctx.fillRect(px, py, 1, 1); }
+    // paving joints across the path
+    ctx.strokeStyle = 'rgba(140,110,70,.38)'; ctx.lineWidth = 0.7;
+    for (const t of [0.17, 0.5, 0.83]) {
+      const p1 = ax === 0 ? P(x + t, y + 0.335) : P(x + 0.335, y + t);
+      const p2 = ax === 0 ? P(x + t, y + 0.665) : P(x + 0.665, y + t);
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+    }
+    // rounded trail end where the path stops
+    const ends = ax === 0 ? [[-1, 0, 0.0], [1, 0, 1.0]] : [[0, -1, 0.0], [0, 1, 1.0]];
+    for (const [dx, dy, e] of ends) if (!linked(dx, dy)) {
+      const c = ax === 0 ? P(x + e, y + 0.5) : P(x + 0.5, y + e);
+      ctx.fillStyle = '#dcc79b'; ctx.beginPath(); ctx.ellipse(c[0], c[1], 0.165 * HW * 0.72, 0.165 * HW * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
 }
 const WALKCOL = ['#d7263d', '#2e86de', '#f4a300', '#2fa84f', '#8e44ad', '#f26ca7', '#16a5a5', '#ff7f2a'];
@@ -804,25 +1010,30 @@ function updateWalkers(dt) {
   if (pathList.length && walkers.length < cap) {
     for (let n = 0; n < 4 && walkers.length < cap; n++) {
       const i = pathList[(Math.random() * pathList.length) | 0], x = i % N, y = (i / N) | 0;
-      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => pathAt(x + dx, y + dy));
-      const [dx, dy] = dirs.length ? dirs[(Math.random() * dirs.length) | 0] : [1, 0];
-      walkers.push({ x, y, dx, dy, t: Math.random(), sp: (Math.random() < 0.3 ? 0.5 : 0.28) + Math.random() * 0.14, jog: Math.random() < 0.3, col: WALKCOL[(Math.random() * WALKCOL.length) | 0], pant: PANTCOL[(Math.random() * PANTCOL.length) | 0], off: (Math.random() - 0.5) * 0.12, ph: Math.random() * 6.28 });
+      const ax = tileAxis(i);
+      const dirs = (ax === 0 ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]]);
+      const [dx, dy] = dirs[(Math.random() * 2) | 0];
+      walkers.push({ x, y, dx, dy, t: Math.random(), sp: (Math.random() < 0.3 ? 0.5 : 0.28) + Math.random() * 0.14, jog: Math.random() < 0.3, col: WALKCOL[(Math.random() * WALKCOL.length) | 0], pant: PANTCOL[(Math.random() * PANTCOL.length) | 0], off: (Math.random() - 0.5) * 0.1, ph: Math.random() * 6.28, skin: ['#f1c9a5', '#d9a67c', '#a8704a', '#7a4b2e'][(Math.random() * 4) | 0] });
     }
   } else if (walkers.length > cap + 3) walkers.length = cap;
   const sf = G.speed ? [0, 1, 1.5, 2.1][G.speed] : 0;
+  const here = (wk) => inb(wk.x, wk.y) && walkK(kind[idx(wk.x, wk.y)]);
   for (let w = walkers.length - 1; w >= 0; w--) {
     const wk = walkers[w];
-    if (!pathAt(wk.x, wk.y)) { walkers.splice(w, 1); continue; }
+    if (!here(wk)) { walkers.splice(w, 1); continue; }
+    // keep heading along the tile's own straight direction
+    const ax = tileAxis(idx(wk.x, wk.y));
+    if ((ax === 0 && dx0(wk)) || (ax === 1 && wk.dx !== 0)) { if (ax === 0) { wk.dx = wk.dx || 1; wk.dy = 0; } else { wk.dy = wk.dy || 1; wk.dx = 0; } }
     wk.t += (dt / 1000) * wk.sp * sf;
-    if (!pathAt(wk.x + wk.dx, wk.y + wk.dy)) { if (wk.t > 0.5) { wk.t = 1 - wk.t; wk.dx = -wk.dx; wk.dy = -wk.dy; } continue; }
+    if (!walkLink(wk.x, wk.y, wk.dx, wk.dy)) { if (wk.t > 0.5) { wk.t = 1 - wk.t; wk.dx = -wk.dx; wk.dy = -wk.dy; } continue; }
     while (wk.t >= 1) {
       wk.t -= 1; wk.x += wk.dx; wk.y += wk.dy;
-      const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => !(dx === -wk.dx && dy === -wk.dy) && pathAt(wk.x + dx, wk.y + dy));
-      if (!opts.length) { wk.dx = -wk.dx; wk.dy = -wk.dy; }
-      else { const straight = opts.find(([dx, dy]) => dx === wk.dx && dy === wk.dy); const pick = straight && Math.random() < 0.65 ? straight : opts[(Math.random() * opts.length) | 0]; wk.dx = pick[0]; wk.dy = pick[1]; }
+      if (!here(wk)) break;
+      if (!walkLink(wk.x, wk.y, wk.dx, wk.dy)) { wk.dx = -wk.dx; wk.dy = -wk.dy; } // trail end: turn around
     }
   }
 }
+function dx0(wk) { return wk.dy !== 0; }
 function walkerPos(wk) { return { gx: wk.x + 0.5 + wk.dx * wk.t - wk.dy * wk.off, gy: wk.y + 0.5 + wk.dy * wk.t + wk.dx * wk.off }; }
 function drawWalker(wk) {
   const { gx, gy } = walkerPos(wk);
@@ -831,19 +1042,31 @@ function drawWalker(wk) {
   const [bx, by] = P(gx, gy, 0);
   const [fx, fy] = P(gx + wk.dx * 0.05, gy + wk.dy * 0.05, 0);
   const face = fx >= bx ? 1 : -1;
-  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(bx, by, 2.4, 1.1, 0, 0, Math.PI * 2); ctx.fill();
-  // legs
-  ctx.strokeStyle = wk.pant; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(bx - 0.9, by - 3.2 + bob * 0.3); ctx.lineTo(bx - 0.9 + step * 1.4 * face, by); ctx.moveTo(bx + 0.9, by - 3.2 + bob * 0.3); ctx.lineTo(bx + 0.9 - step * 1.4 * face, by); ctx.stroke();
-  // body
-  ctx.fillStyle = wk.col; ctx.fillRect(bx - 1.7, by - 7.4 - bob, 3.4, 4.4);
+  const skin = wk.skin || '#f1c9a5';
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(bx + 0.6, by + 0.3, 2.8, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+  // legs with shoes
+  const l1 = bx - 0.9 + step * 1.4 * face, l2 = bx + 0.9 - step * 1.4 * face;
+  ctx.strokeStyle = wk.pant; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(bx - 0.8, by - 3.3 + bob * 0.3); ctx.lineTo(l1, by - 0.4); ctx.stroke();
+  ctx.strokeStyle = shade(wk.pant, -0.25);
+  ctx.beginPath(); ctx.moveTo(bx + 0.8, by - 3.3 + bob * 0.3); ctx.lineTo(l2, by - 0.4); ctx.stroke();
+  ctx.fillStyle = '#2a2320'; ctx.fillRect(l1 - 0.7, by - 0.8, 1.5, 0.9); ctx.fillRect(l2 - 0.7, by - 0.8, 1.5, 0.9);
+  // torso with lit front and shaded back
+  ctx.fillStyle = shade(wk.col, -0.22); ctx.fillRect(bx - 1.8, by - 7.5 - bob, 3.6, 4.5);
+  ctx.fillStyle = wk.col; ctx.fillRect(bx - 1.8 + (face > 0 ? 1.2 : 0), by - 7.5 - bob, 2.4, 4.5);
+  ctx.fillStyle = shade(wk.col, 0.25); ctx.fillRect(bx - 1.6, by - 7.5 - bob, 3.2, 0.8);
   // arms
-  ctx.strokeStyle = shade(wk.col, -0.15); ctx.lineWidth = 1;
+  ctx.strokeStyle = shade(wk.col, -0.1); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(bx - 1.7, by - 6.8 - bob); ctx.lineTo(bx - 2.3 - step * 0.8, by - 4.2 - bob); ctx.moveTo(bx + 1.7, by - 6.8 - bob); ctx.lineTo(bx + 2.3 + step * 0.8, by - 4.2 - bob); ctx.stroke();
-  // head
-  ctx.fillStyle = '#f1c9a5'; ctx.beginPath(); ctx.arc(bx, by - 9 - bob, 1.7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = ['#3b2a1e', '#6b4423', '#d9b26a', '#1d1d1d'][Math.floor(wk.ph) % 4]; ctx.beginPath(); ctx.arc(bx, by - 9.5 - bob, 1.6, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(bx - 2.3 - step * 0.8, by - 4.1 - bob, 0.55, 0, 7); ctx.arc(bx + 2.3 + step * 0.8, by - 4.1 - bob, 0.55, 0, 7); ctx.fill();
+  // head, hair, tiny face dot
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(bx, by - 9 - bob, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.arc(bx - face * 0.6, by - 8.8 - bob, 1.4, -1.2, 1.4); ctx.fill();
+  ctx.fillStyle = ['#3b2a1e', '#6b4423', '#d9b26a', '#1d1d1d'][Math.floor(wk.ph) % 4]; ctx.beginPath(); ctx.arc(bx, by - 9.5 - bob, 1.65, Math.PI * 0.95, Math.PI * 2.02); ctx.fill();
+  ctx.fillStyle = '#2a2018'; ctx.fillRect(bx + face * 0.8, by - 9.2 - bob, 0.5, 0.5);
 }
+const BRIDGE_H = 4.8; // height of the bridge deck asphalt
+function bridgeNextTo(x, y, dx, dy) { return inb(x + dx, y + dy) && kind[idx(x + dx, y + dy)] === K.BRIDGE; }
 function drawBridge(x, y, i, detail) {
   const n = [roadAt(x + 1, y), roadAt(x - 1, y), roadAt(x, y + 1), roadAt(x, y - 1)];
   const zDeck = 4.2;
@@ -885,6 +1108,145 @@ function drawBridge(x, y, i, detail) {
     ctx.stroke(); ctx.setLineDash([]);
   }
 }
+// town5: sloped bridge approach on a road tile, rising from ground level at the middle of the road tile
+// to the bridge deck height exactly at the shared tile boundary. u runs from the boundary (0) inward (1).
+const ROAD_W = [[0.33, 0.26], [0.4, 0.34], [0.46, 0.41]]; // [curb edge, asphalt edge] half-widths by lane level
+function drawApproach(x, y, dx, dy, detail, lv = 0) {
+  const H = BRIDGE_H;
+  const [cw, aw] = ROAD_W[lv];
+  // local coords: u = distance inward from the boundary, v = across the road
+  const G2 = (u, v) => dx !== 0 ? [x + (dx > 0 ? 1 - u : u), y + v] : [x + v, y + (dy > 0 ? 1 - u : u)];
+  const hz = (u) => H * (1 - Math.min(1, u / 0.5));
+  const band = (v0, v1, col, lift, u0 = 0, u1 = 0.5) => {
+    const A = G2(u0, v0), B = G2(u1, v0), C = G2(u1, v1), Dd = G2(u0, v1);
+    hpoly([[A[0], A[1], hz(u0) + lift], [B[0], B[1], hz(u1) + lift], [C[0], C[1], hz(u1) + lift], [Dd[0], Dd[1], hz(u0) + lift]], col);
+  };
+  // stone abutment cheeks on both sides of the ramp
+  for (const [v0, v1] of [[0.5 - cw - 0.07, 0.5 - cw], [0.5 + cw, 0.5 + cw + 0.07]]) {
+    const A = G2(0, v0), B = G2(0.5, v0), C = G2(0.5, v1), Dd = G2(0, v1);
+    // outer side face
+    const side = v0 < 0.5 ? v0 : v1;
+    const s0 = G2(0, side), s1 = G2(0.5, side);
+    hpoly([[s0[0], s0[1], 0], [s1[0], s1[1], 0], [s1[0], s1[1], hz(0.5) + 0.3], [s0[0], s0[1], H + 0.3]], '#8f887a');
+    hpoly([[A[0], A[1], H + 0.3], [B[0], B[1], 0.3], [C[0], C[1], 0.3], [Dd[0], Dd[1], H + 0.3]], '#bdb5a5');
+  }
+  // curb / sidewalk band, then asphalt, continuous with road and bridge deck
+  band(0.5 - cw, 0.5 + cw, '#c9c6bd', 0.05);
+  band(0.5 - aw, 0.5 + aw, '#5a5f66', 0.1);
+  // side rails continuing the bridge parapet down the ramp
+  for (const v of [0.5 - cw - 0.02, 0.5 + cw + 0.02]) {
+    const a = G2(0, v), b = G2(0.5, v);
+    hpoly([[a[0], a[1], H + 0.3], [b[0], b[1], 0.3], [b[0], b[1], 1.6], [a[0], a[1], H + 3.4]], 'rgba(218,212,200,.8)');
+  }
+  if (detail) {
+    ctx.strokeStyle = '#f2d04b'; ctx.lineWidth = 0.8; ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    const p0 = G2(0, 0.5), p1 = G2(0.5, 0.5);
+    const q0 = P(p0[0], p0[1], H + 0.15), q1 = P(p1[0], p1[1], 0.15);
+    ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+function rampLandSide(x, y, dx, dy) {
+  // true when the neighbor (x+dx, y+dy) is a boat ramp and (x, y) is on its landward side
+  const rx = x + dx, ry = y + dy;
+  if (!inb(rx, ry) || kind[idx(rx, ry)] !== K.RAMP) return false;
+  const [ldx, ldy] = shoreLandDir(rx, ry);
+  return ldx === -dx && ldy === -dy;
+}
+function drawRoad(x, y, i, detail) {
+  const n = [
+    roadAt(x + 1, y) || rampLandSide(x, y, 1, 0),
+    roadAt(x - 1, y) || rampLandSide(x, y, -1, 0),
+    roadAt(x, y + 1) || rampLandSide(x, y, 0, 1),
+    roadAt(x, y - 1) || rampLandSide(x, y, 0, -1),
+  ];
+  const br = [bridgeNextTo(x, y, 1, 0), bridgeNextTo(x, y, -1, 0), bridgeNextTo(x, y, 0, 1), bridgeNextTo(x, y, 0, -1)];
+  const bridge = ground[i] === 1;
+  // flat strips stop at the middle toward a bridge; the sloped approach covers that half
+  const strip = (w, col) => {
+    const a = 0.5 - w, b = 0.5 + w;
+    gpoly(x, y, [[a, a], [b, a], [b, b], [a, b]], col);
+    if (n[0]) gpoly(x, y, [[0.5, a], [br[0] ? 0.5 : 1, a], [br[0] ? 0.5 : 1, b], [0.5, b]], col);
+    if (n[1]) gpoly(x, y, [[br[1] ? 0.5 : 0, a], [0.5, a], [0.5, b], [br[1] ? 0.5 : 0, b]], col);
+    if (n[2]) gpoly(x, y, [[a, 0.5], [b, 0.5], [b, br[2] ? 0.5 : 1], [a, br[2] ? 0.5 : 1]], col);
+    if (n[3]) gpoly(x, y, [[a, br[3] ? 0.5 : 0], [b, br[3] ? 0.5 : 0], [b, 0.5], [a, 0.5]], col);
+  };
+  const lv = bridge ? 0 : roadLanes(i);
+  const [cw, aw] = ROAD_W[lv];
+  if (bridge) strip(0.36, '#8a6a4a');
+  strip(cw, bridge ? '#b9b2a6' : '#c9c6bd');
+  strip(aw, lv === 2 ? '#555a61' : '#5a5f66');
+  if (detail) {
+    // subtle asphalt texture
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    for (let k = 0; k < 4; k++) { const h = hash(i, 40 + k); const [px, py] = P(x + 0.28 + h * 0.44, y + 0.28 + ((h * 13) % 1) * 0.44); ctx.fillRect(px, py, 1.2, 0.8); }
+    const c = P(x + 0.5, y + 0.5);
+    const ends = [[1, 0.5], [0, 0.5], [0.5, 1], [0.5, 0]];
+    let cnt = 0;
+    for (let k = 0; k < 4; k++) if (n[k]) cnt++;
+    const junction = cnt >= 3;
+    // lane markings along each connected direction (not through junctions, not on crosswalk stripes)
+    const line = (k, off, col, dash, wdt) => {
+      const horiz = k < 2; // road runs along x
+      const e0 = br[k] ? 0.5 : 1;
+      let s0 = 0.5, s1 = k % 2 === 0 ? e0 : 1 - e0;
+      const A = horiz ? P(x + s0, y + 0.5 + off) : P(x + 0.5 + off, y + s0);
+      const B = horiz ? P(x + s1, y + 0.5 + off) : P(x + 0.5 + off, y + s1);
+      ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+    };
+    if (!junction && kind[i] !== K.XWALK) {
+      const ks = [0, 1, 2, 3].filter(k => n[k] && !br[k]);
+      if (!n.some(Boolean)) { ks.push(0, 1); }
+      for (const k of ks) {
+        if (bridge) { line(k, 0, '#fff', [3, 3], 0.9); continue; }
+        if (lv === 0) line(k, 0, '#f2d04b', [3, 3], 0.8);
+        else if (lv === 1) {
+          line(k, 0.018, '#f2d04b', [], 0.7); line(k, -0.018, '#f2d04b', [], 0.7);
+          line(k, 0.17, 'rgba(255,255,255,.85)', [3, 3], 0.7); line(k, -0.17, 'rgba(255,255,255,.85)', [3, 3], 0.7);
+        } else {
+          line(k, 0.1, 'rgba(255,255,255,.85)', [3, 3], 0.7); line(k, -0.1, 'rgba(255,255,255,.85)', [3, 3], 0.7);
+          line(k, 0.21, 'rgba(255,255,255,.85)', [3, 3], 0.7); line(k, -0.21, 'rgba(255,255,255,.85)', [3, 3], 0.7);
+        }
+      }
+      // 6-lane boulevard: raised landscaped median in the middle
+      if (lv === 2) {
+        const kx = n[0] || n[1] || !n.some(Boolean), ky = n[2] || n[3];
+        const med = (x0, y0, x1, y1) => { gpoly(x, y, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], '#8d8a80'); gpoly(x, y, [[x0 + 0.012, y0 + 0.012], [x1 - 0.012, y0 + 0.012], [x1 - 0.012, y1 - 0.012], [x0 + 0.012, y1 - 0.012]], '#5f9a45'); };
+        if (kx && !ky) med(br[1] ? 0.5 : 0, 0.455, br[0] ? 0.5 : 1, 0.545);
+        else if (ky && !kx) med(0.455, br[3] ? 0.5 : 0, 0.545, br[2] ? 0.5 : 1);
+        else med(0.44, 0.44, 0.56, 0.56);
+        if ((kx && !ky) || (ky && !kx)) { // little shrubs
+          ctx.fillStyle = '#3f7d32';
+          for (const t of [0.25, 0.75]) { const [sx, sy] = kx ? P(x + t, y + 0.5) : P(x + 0.5, y + t); ctx.beginPath(); ctx.arc(sx, sy - 1.2, 1.8, 0, 7); ctx.fill(); }
+        }
+      }
+    }
+    if (junction && kind[i] !== K.XWALK) {
+      gpoly(x, y, [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]], 'rgba(255,255,255,.12)');
+    }
+  }
+  if (kind[i] === K.XWALK) drawCrosswalkMarks(x, y, i, detail);
+  // bridge approaches (drawn after markings so the ramp covers the flat half cleanly)
+  const dd = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0; k < 4; k++) if (br[k]) drawApproach(x, y, dd[k][0], dd[k][1], detail, roadLanes(i));
+}
+function drawCrosswalkMarks(x, y, i, detail) {
+  const pa = tileAxis(i); // direction people walk
+  // sidewalk / curb aprons where the walking path meets the street edge
+  const apron = (u0, v0, u1, v1) => pa === 0 ? gpoly(x, y, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], '#dcc79b') : gpoly(x, y, [[v0, u0], [v1, u0], [v1, u1], [v0, u1]], '#dcc79b');
+  apron(0, 0.3, 0.17, 0.7);
+  apron(0.83, 0.3, 1, 0.7);
+  // zebra bars: long side runs along the walking path, bars spaced along the road
+  ctx.fillStyle = 'rgba(250,250,246,.92)';
+  const bars = 5;
+  for (let b = 0; b < bars; b++) {
+    const c = 0.2 + (b + 0.5) * (0.6 / bars), hw = 0.6 / bars * 0.3;
+    const aw = ROAD_W[roadLanes(i)][1] - 0.02;
+    if (pa === 0) gpoly(x, y, [[0.5 - aw, c - hw], [0.5 + aw, c - hw], [0.5 + aw, c + hw], [0.5 - aw, c + hw]], 'rgba(250,250,246,.92)');
+    else gpoly(x, y, [[c - hw, 0.5 - aw], [c + hw, 0.5 - aw], [c + hw, 0.5 + aw], [c - hw, 0.5 + aw]], 'rgba(250,250,246,.92)');
+  }
+}
 function drawDock(x, y, i, detail) {
   const [ldx, ldy] = shoreLandDir(x, y);
   // wooden pilings in water
@@ -922,13 +1284,13 @@ function drawRamp(x, y, i, detail) {
   // sloped concrete launch ramp descending from land into water
   const pA = (u, v, h) => P(x + u, y + v, h);
   if (alongX) {
-    const hi = ldx > 0 ? 0.96 : 0.04, lo = ldx > 0 ? 0.16 : 0.84;
+    const hi = ldx > 0 ? 1.0 : 0.0, lo = ldx > 0 ? 0.16 : 0.84;
     poly([pA(hi, 0.2, 3.6), pA(hi, 0.8, 3.6), pA(lo, 0.8, 0.2), pA(lo, 0.2, 0.2)], '#c7c3b8');
     // side wooden finger walkway + pilings
     box(cx + ldx * 0.08, y + 0.14, 0.36, 0.06, 1.3, '#a97b4c', 2.2);
     for (const u of [0.22, 0.5, 0.78]) box(x + u, y + 0.14, 0.03, 0.03, 3.5, '#6b4c30', 0);
   } else {
-    const hi = ldy > 0 ? 0.96 : 0.04, lo = ldy > 0 ? 0.16 : 0.84;
+    const hi = ldy > 0 ? 1.0 : 0.0, lo = ldy > 0 ? 0.16 : 0.84;
     poly([pA(0.2, hi, 3.6), pA(0.8, hi, 3.6), pA(0.8, lo, 0.2), pA(0.2, lo, 0.2)], '#c7c3b8');
     box(x + 0.14, cy + ldy * 0.08, 0.06, 0.36, 1.3, '#a97b4c', 2.2);
     for (const v of [0.22, 0.5, 0.78]) box(x + 0.14, y + v, 0.03, 0.03, 3.5, '#6b4c30', 0);
@@ -936,33 +1298,6 @@ function drawRamp(x, y, i, detail) {
   if (detail) {
     // yellow safety stripe near shore apron
     box(cx + ldx * 0.34, cy + ldy * 0.34, alongX ? 0.04 : 0.24, alongX ? 0.24 : 0.04, 0.5, '#f2c037', 3.4);
-  }
-}
-function drawRoad(x, y, i, detail) {
-  const n = [roadAt(x + 1, y), roadAt(x - 1, y), roadAt(x, y + 1), roadAt(x, y - 1)];
-  const bridge = ground[i] === 1;
-  const strip = (w, col) => {
-    const a = 0.5 - w, b = 0.5 + w;
-    gpoly(x, y, [[a, a], [b, a], [b, b], [a, b]], col);
-    if (n[0]) gpoly(x, y, [[0.5, a], [1, a], [1, b], [0.5, b]], col);
-    if (n[1]) gpoly(x, y, [[0, a], [0.5, a], [0.5, b], [0, b]], col);
-    if (n[2]) gpoly(x, y, [[a, 0.5], [b, 0.5], [b, 1], [a, 1]], col);
-    if (n[3]) gpoly(x, y, [[a, 0], [b, 0], [b, 0.5], [a, 0.5]], col);
-  };
-  if (bridge) strip(0.36, '#8a6a4a');
-  strip(0.33, bridge ? '#b9b2a6' : '#c9c6bd');
-  strip(0.26, '#5a5f66');
-  if (detail) {
-    ctx.strokeStyle = bridge ? '#fff' : '#f2d04b'; ctx.lineWidth = 0.8; ctx.setLineDash([3, 3]);
-    const c = P(x + 0.5, y + 0.5);
-    ctx.beginPath();
-    const ends = [[1, 0.5], [0, 0.5], [0.5, 1], [0.5, 0]];
-    let cnt = 0;
-    for (let k = 0; k < 4; k++) if (n[k]) { cnt++; const e = P(x + ends[k][0], y + ends[k][1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(e[0], e[1]); }
-    ctx.stroke(); ctx.setLineDash([]);
-    if (cnt >= 3) { // crosswalk-ish intersection square
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; gpoly(x, y, [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]], 'rgba(255,255,255,.12)');
-    }
   }
 }
 function drawBuilding(x, y, i, k, lv, v, detail, sz = 1) {
@@ -1229,7 +1564,690 @@ function drawBuilding(x, y, i, k, lv, v, detail, sz = 1) {
       ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.ellipse(bx, by - 10, HW * 0.6, HH * 0.6, 0, 0, 7); ctx.fill();
       if (detail) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(bx, by - 10, HW * 0.25, HH * 0.25, 0, 0, 7); ctx.stroke(); }
     }
+  } else if (k === K.MANSION) {
+    drawMansion(x, y, i, detail);
+  } else if (k === K.CROPS) {
+    drawCrops(x, y, i, v, detail);
+  } else if (k === K.AIRPORT) {
+    drawAirport(x, y, i, detail);
+  } else if (k === K.TAXI) {
+    drawTaxiCo(x, y, detail);
+  } else if (k === K.GAS) {
+    drawGas(x, y, detail);
+  } else if (k === K.EV) {
+    drawEV(x, y, detail);
+  } else if (k === K.WATERPARK) {
+    drawWaterpark(x, y, detail);
+  } else if (k === K.PICNIC) {
+    drawPicnic(x, y, detail);
+  } else if (k === K.HILL) {
+    drawHills(x, y, i, detail);
+  } else if (k === K.MOUNTAIN) {
+    drawMountain(x, y, i, detail);
   }
+}
+
+// town5: 2x1 Taxi Company — dispatch office (left tile) + taxi stand (right tile)
+function drawTaxiCo(x, y, detail) {
+  castShadow(x, y, 2, 1, 0.28);
+  poly([P(x + 0.04, y + 0.04), P(x + 0.98, y + 0.04), P(x + 0.98, y + 0.96), P(x + 0.04, y + 0.96)], '#8d9094');
+  poly([P(x + 1.02, y + 0.04), P(x + 1.96, y + 0.04), P(x + 1.96, y + 0.96), P(x + 1.02, y + 0.96)], '#5c6066');
+  if (detail) {
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 0.8;
+    for (const c of [1.18, 1.46, 1.74]) {
+      const a = P(x + c, y + 0.18), b = P(x + c, y + 0.86);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+  }
+  box(x + 0.50, y + 0.46, 0.38, 0.32, 13, '#c9b39a');
+  box(x + 0.50, y + 0.46, 0.40, 0.34, 1.6, '#8a6a4a', 13);
+  faceRect(x + 0.50, y + 0.46, 0.38, 0.32, 'y', 1, 0.12, 0.48, 0.4, 8.2, '#3e4650');
+  faceRect(x + 0.50, y + 0.46, 0.38, 0.32, 'y', 1, 0.58, 0.86, 1.2, 7.4, '#7eb6d6');
+  for (let n = 0; n < 6; n++) {
+    const u0 = 0.08 + n * 0.14, u1 = u0 + 0.14;
+    faceRect(x + 0.50, y + 0.46, 0.38, 0.32, 'y', 1, u0, u1, 8.4, 10.2, n % 2 ? '#1c1c1c' : '#f6c431');
+  }
+  {
+    const [sx, sy] = P(x + 0.50, y + 0.42, 16.2);
+    ctx.fillStyle = '#5a4632'; ctx.fillRect(sx - 6, sy - 3, 1.3, 4); ctx.fillRect(sx + 4.6, sy - 3, 1.3, 4);
+    ctx.fillStyle = '#ffd21f'; ctx.fillRect(sx - 12, sy - 12, 24, 9);
+    ctx.strokeStyle = '#1c1c1c'; ctx.lineWidth = 0.9; ctx.strokeRect(sx - 12, sy - 12, 24, 9);
+    ctx.fillStyle = '#1c1c1c'; ctx.font = 'bold 6.4px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TAXI', sx, sy - 7.4);
+  }
+  const parked = (gx, gy) => {
+    box(gx, gy, 0.16, 0.07, 2.6, '#f6c431', 1.1);
+    box(gx - 0.01, gy, 0.08, 0.06, 2.2, '#d7ecf7', 3.7);
+    for (let n = 0; n < 4; n++) box(gx - 0.12 + n * 0.07, gy + 0.072, 0.03, 0.006, 1.1, n % 2 ? '#1a1a1a' : '#fff4c2', 1.8);
+    box(gx, gy, 0.035, 0.022, 1.1, '#fff3a0', 5.9);
+    for (const f of [-0.09, 0.09]) for (const sd of [-0.075, 0.075]) box(gx + f, gy + sd, 0.028, 0.012, 1.5, '#1b1d20', 0.2);
+  };
+  parked(x + 1.32, y + 0.50);
+  parked(x + 1.60, y + 0.50);
+  parked(x + 1.86, y + 0.52);
+}
+
+
+// town5: 2x2 Gas Station & Convenience Store
+function drawGas(x, y, detail) {
+  castShadow(x, y, 2, 2, 0.32);
+  poly([P(x + 0.03, y + 0.03), P(x + 1.97, y + 0.03), P(x + 1.97, y + 1.97), P(x + 0.03, y + 1.97)], '#6a6e74');
+  poly([P(x + 0.08, y + 0.08), P(x + 1.92, y + 0.08), P(x + 1.92, y + 1.92), P(x + 0.08, y + 1.92)], '#787c82');
+  // convenience store on the back half
+  box(x + 1.0, y + 0.42, 0.82, 0.32, 14, '#efe6d6');
+  // lit storefront windows
+  faceRect(x + 1.0, y + 0.42, 0.82, 0.32, 'y', 1, 0.08, 0.42, 1.5, 9.5, '#bfe7ff');
+  faceRect(x + 1.0, y + 0.42, 0.82, 0.32, 'y', 1, 0.50, 0.72, 1.2, 8.6, '#8fd0f2');
+  faceRect(x + 1.0, y + 0.42, 0.82, 0.32, 'y', 1, 0.76, 0.92, 0.4, 8.0, '#5b4636');
+  // red / white / blue roof stripe
+  box(x + 1.0, y + 0.42, 0.86, 0.36, 1.1, '#d7263d', 14);
+  box(x + 1.0, y + 0.42, 0.86, 0.36, 0.7, '#f7f7f4', 15.1);
+  box(x + 1.0, y + 0.42, 0.86, 0.36, 0.7, '#1f4e9a', 15.8);
+  {
+    const [sx, sy] = P(x + 1.0, y + 0.40, 19.2);
+    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(sx - 11, sy - 8, 22, 8);
+    ctx.strokeStyle = '#1f4e9a'; ctx.lineWidth = 0.8; ctx.strokeRect(sx - 11, sy - 8, 22, 8);
+    ctx.fillStyle = '#c0392b'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('MART', sx, sy - 4);
+  }
+  // fuel canopy over the front
+  const posts = [[0.28, 1.05], [1.15, 1.05], [0.28, 1.72], [1.15, 1.72]];
+  for (const [px, py] of posts) box(x + px, y + py, 0.035, 0.035, 12, '#d9dde2');
+  box(x + 0.72, y + 1.38, 0.62, 0.48, 1.6, '#f4f6f8', 12);
+  box(x + 0.72, y + 1.38, 0.64, 0.50, 0.7, '#d7263d', 13.6);
+  // canopy underside lights
+  if (detail) {
+    for (const [px, py] of [[0.5, 1.25], [0.9, 1.5]]) {
+      const [lx, ly] = P(x + px, y + py, 11.8);
+      ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.ellipse(lx, ly, 2.2, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // two pump islands with dispensers
+  const pump = (gx, gy) => {
+    box(gx, gy, 0.16, 0.07, 1.1, '#cfd3d8');
+    box(gx, gy, 0.05, 0.04, 5.2, '#e8eaed', 1.1);
+    box(gx, gy, 0.055, 0.045, 1.3, '#d7263d', 4.6);
+    box(gx + 0.01, gy, 0.03, 0.02, 0.8, '#1d2a36', 5.2);
+  };
+  pump(x + 0.48, y + 1.28);
+  pump(x + 0.92, y + 1.48);
+  // cars filling up
+  const fillCar = (gx, gy, col) => {
+    box(gx, gy, 0.17, 0.075, 2.7, col, 1.0);
+    box(gx - 0.01, gy, 0.08, 0.065, 2.1, '#cfe3f2', 3.7);
+    for (const f of [-0.1, 0.1]) for (const sd of [-0.08, 0.08]) box(gx + f, gy + sd, 0.03, 0.012, 1.5, '#1b1d20', 0.2);
+  };
+  fillCar(x + 0.46, y + 1.52, '#2e86de');
+  fillCar(x + 0.94, y + 1.22, '#f5f5f5');
+  // roadside price pylon
+  box(x + 1.72, y + 1.62, 0.04, 0.04, 18, '#c5c9ce');
+  box(x + 1.72, y + 1.62, 0.16, 0.05, 7, '#1f4e9a', 16);
+  {
+    const [sx, sy] = P(x + 1.72, y + 1.62, 20);
+    ctx.fillStyle = '#ffe27a'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('3.49', sx, sy);
+  }
+}
+
+// town5: 1x1 EV charging station
+function drawEV(x, y, detail) {
+  castShadow(x, y, 1, 1, 0.18);
+  poly([P(x + 0.06, y + 0.06), P(x + 0.94, y + 0.06), P(x + 0.94, y + 0.94), P(x + 0.06, y + 0.94)], '#3c4148');
+  // painted green EV stall stripes
+  ctx.strokeStyle = '#3dcc7a'; ctx.lineWidth = 1.1;
+  const s1 = P(x + 0.22, y + 0.28), s2 = P(x + 0.22, y + 0.82), s3 = P(x + 0.78, y + 0.28), s4 = P(x + 0.78, y + 0.82);
+  ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.moveTo(s3[0], s3[1]); ctx.lineTo(s4[0], s4[1]); ctx.stroke();
+  // solar canopy, slanted
+  box(x + 0.22, y + 0.28, 0.03, 0.03, 11, '#cfd3d8');
+  box(x + 0.78, y + 0.28, 0.03, 0.03, 9, '#cfd3d8');
+  poly([P(x + 0.12, y + 0.16, 12.2), P(x + 0.88, y + 0.16, 12.2), P(x + 0.88, y + 0.62, 9.4), P(x + 0.12, y + 0.62, 9.4)], '#1c3f6e');
+  if (detail) {
+    ctx.strokeStyle = 'rgba(140,190,230,.7)'; ctx.lineWidth = 0.6;
+    for (const t of [0.32, 0.52, 0.72]) {
+      const a = P(x + t, y + 0.18, 12.0), b = P(x + t, y + 0.60, 9.6);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+  }
+  // charger pedestals, glowing green/teal
+  box(x + 0.30, y + 0.72, 0.05, 0.045, 6.2, '#1f8f78');
+  box(x + 0.30, y + 0.72, 0.055, 0.05, 1.2, '#5dffc2', 5.2);
+  box(x + 0.70, y + 0.72, 0.05, 0.045, 6.2, '#1aa6a0');
+  box(x + 0.70, y + 0.72, 0.055, 0.05, 1.2, '#7dffe0', 5.2);
+  // electric car plugged in
+  box(x + 0.50, y + 0.52, 0.18, 0.08, 2.8, '#e8eef2', 1.0);
+  box(x + 0.48, y + 0.52, 0.09, 0.07, 2.2, '#9fd4ef', 3.8);
+  for (const f of [-0.1, 0.1]) for (const sd of [-0.085, 0.085]) box(x + 0.50 + f, y + 0.52 + sd, 0.03, 0.012, 1.5, '#1b1d20', 0.2);
+  // charging cable
+  ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 1.2;
+  const c1 = P(x + 0.34, y + 0.70, 3.2), c2 = P(x + 0.42, y + 0.58, 2.4);
+  ctx.beginPath(); ctx.moveTo(c1[0], c1[1]); ctx.quadraticCurveTo((c1[0] + c2[0]) / 2, Math.max(c1[1], c2[1]) + 3, c2[0], c2[1]); ctx.stroke();
+}
+
+
+// town5: 2x2 Waterpark
+function drawWaterpark(x, y, detail) {
+  castShadow(x, y, 2, 2, 0.3);
+  poly([P(x + 0.04, y + 0.04), P(x + 1.96, y + 0.04), P(x + 1.96, y + 1.96), P(x + 0.04, y + 1.96)], '#e2c99a');
+  // wave pool
+  poly([P(x + 0.18, y + 0.72), P(x + 1.28, y + 0.62), P(x + 1.42, y + 1.55), P(x + 0.28, y + 1.72)], '#1aa7c4');
+  poly([P(x + 0.28, y + 0.82), P(x + 1.18, y + 0.74), P(x + 1.30, y + 1.46), P(x + 0.38, y + 1.60)], '#2ec4de');
+  // splash pool
+  poly([P(x + 1.38, y + 1.18), P(x + 1.82, y + 1.12), P(x + 1.86, y + 1.62), P(x + 1.42, y + 1.70)], '#27b7d4');
+  if (detail) {
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.8;
+    for (const [ax, ay, bx, by] of [[0.42, 1.05, 0.72, 1.00], [0.55, 1.28, 0.95, 1.22], [0.48, 1.46, 0.82, 1.42], [1.48, 1.38, 1.74, 1.34]]) {
+      const a = P(x + ax, y + ay), b = P(x + bx, y + by);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo((a[0]+b[0])/2, (a[1]+b[1])/2 - 2, b[0], b[1]); ctx.stroke();
+    }
+  }
+  // slide tower
+  box(x + 0.42, y + 0.38, 0.16, 0.16, 22, '#d9dee6');
+  box(x + 0.42, y + 0.38, 0.20, 0.20, 2.2, '#f2f4f7', 22);
+  // twisting slides
+  const slide = (pts, col) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath();
+    const p0 = P(x + pts[0][0], y + pts[0][1], pts[0][2]);
+    ctx.moveTo(p0[0], p0[1]);
+    for (let n = 1; n < pts.length; n++) {
+      const q = P(x + pts[n][0], y + pts[n][1], pts[n][2]);
+      ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+  };
+  slide([[0.42, 0.38, 20], [0.78, 0.55, 15], [0.62, 0.95, 9], [0.95, 1.15, 3]], '#2f80ed');
+  slide([[0.46, 0.34, 18], [0.22, 0.62, 13], [0.48, 0.88, 7], [0.70, 1.05, 2.5]], '#f4a300');
+  slide([[0.50, 0.42, 16], [0.86, 0.40, 11], [1.05, 0.78, 6], [1.18, 1.00, 2.2]], '#ff7a45');
+  // umbrellas and loungers
+  const umbrella = (gx, gy, col) => {
+    const [ux, uy] = P(x + gx, y + gy, 0);
+    ctx.strokeStyle = '#8a6236'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(ux, uy - 9); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ux - 6, uy - 8); ctx.lineTo(ux, uy - 13); ctx.lineTo(ux + 6, uy - 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(ux - 2, uy - 8.4); ctx.lineTo(ux, uy - 13); ctx.lineTo(ux + 2, uy - 8.4); ctx.closePath(); ctx.fill();
+  };
+  umbrella(1.55, 0.42, '#e74c3c');
+  umbrella(1.78, 0.72, '#f1c40f');
+  umbrella(1.48, 0.78, '#3498db');
+  box(x + 1.58, y + 0.58, 0.12, 0.05, 1.2, '#f7f1e4');
+  box(x + 1.72, y + 0.90, 0.12, 0.05, 1.2, '#f7f1e4');
+  // cabana / ticket booth
+  box(x + 1.62, y + 0.28, 0.22, 0.16, 8, '#f6efe2');
+  box(x + 1.62, y + 0.28, 0.26, 0.20, 2.2, '#c0392b', 8);
+  faceRect(x + 1.62, y + 0.28, 0.22, 0.16, 'y', 1, 0.25, 0.75, 1.5, 5.5, '#8fd0f2');
+}
+
+// town5: 1x1 Picnic park
+function drawPicnic(x, y, detail) {
+  diamond(x, y, '#6fbf55', 0.04);
+  // pavilion
+  box(x + 0.38, y + 0.36, 0.22, 0.18, 7, '#c4a574');
+  poly([P(x + 0.10, y + 0.16, 9.2), P(x + 0.66, y + 0.16, 9.2), P(x + 0.70, y + 0.58, 7.2), P(x + 0.14, y + 0.58, 7.2)], '#8d5a32');
+  poly([P(x + 0.14, y + 0.58, 7.2), P(x + 0.70, y + 0.58, 7.2), P(x + 0.70, y + 0.58, 6.4), P(x + 0.14, y + 0.58, 6.4)], '#6e4526');
+  const table = (gx, gy) => {
+    box(gx, gy, 0.11, 0.07, 1.6, '#a56b3c', 1.2);
+    // checkered cloth
+    for (let n = 0; n < 3; n++) box(gx - 0.07 + n * 0.07, gy, 0.032, 0.06, 0.25, n % 2 ? '#ffffff' : '#d64545', 2.8);
+  };
+  table(x + 0.36, y + 0.62);
+  table(x + 0.62, y + 0.72);
+  table(x + 0.48, y + 0.82);
+  // charcoal grill
+  box(x + 0.78, y + 0.48, 0.06, 0.05, 2.4, '#2c2f33', 1);
+  box(x + 0.78, y + 0.48, 0.07, 0.055, 0.6, '#1a1c1e', 3.4);
+  // shade tree
+  const [tx, ty] = P(x + 0.78, y + 0.22);
+  ctx.fillStyle = '#6b4423'; ctx.fillRect(tx - 1, ty - 8, 2, 8);
+  ctx.fillStyle = '#2f8a3a'; ctx.beginPath(); ctx.ellipse(tx, ty - 12, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3ea34a'; ctx.beginPath(); ctx.ellipse(tx - 2, ty - 14, 3.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  // flowers
+  if (detail) {
+    for (const [fx, fy, col] of [[0.18, 0.78, '#e85d75'], [0.24, 0.86, '#f2c14e'], [0.16, 0.88, '#d66ad6']]) {
+      const [px, py] = P(x + fx, y + fy);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py - 1.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+
+// town5: rolling hills
+function drawHills(x, y, i, detail) {
+  diamond(x, y, '#79ad57', 0.02);
+  const mound = (cx, cy, rx, ry, h, lit, shadeC) => {
+    const top = P(cx, cy, h);
+    const left = P(cx - rx, cy + ry * 0.15, 0.2);
+    const right = P(cx + rx, cy - ry * 0.1, 0.2);
+    const front = P(cx + rx * 0.15, cy + ry, 0.2);
+    poly([left, top, front], lit);
+    poly([front, top, right], shadeC);
+    poly([left, top, right], shade(lit, 0.08));
+  };
+  const v = vari[i] || 0;
+  mound(x + 0.38 + (v % 5) * 0.02, y + 0.55, 0.32, 0.28, 9 + (v % 3), '#7fbf5a', '#4e8a3c');
+  mound(x + 0.66, y + 0.40, 0.26, 0.22, 7 + (v % 2), '#8dcc66', '#578f42');
+  if (detail) {
+    // rock outcrops
+    box(x + 0.30, y + 0.62, 0.05, 0.04, 2.2, '#9a958c', 2.2);
+    box(x + 0.58, y + 0.48, 0.04, 0.035, 1.8, '#8b8680', 1.6);
+    // small pines
+    for (const [px, py, sc] of [[0.22, 0.78, 0.55], [0.78, 0.70, 0.48]]) {
+      const [tx, ty] = P(x + px, y + py);
+      ctx.fillStyle = '#6b4423'; ctx.fillRect(tx - 0.7, ty - 5 * sc, 1.4, 5 * sc);
+      ctx.fillStyle = '#2d6b34';
+      ctx.beginPath(); ctx.moveTo(tx, ty - 14 * sc); ctx.lineTo(tx - 4.2 * sc, ty - 4 * sc); ctx.lineTo(tx + 4.2 * sc, ty - 4 * sc); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+// town5: faceted alpine mountain; vari changes height and ridge so neighbors form a range
+function drawMountain(x, y, i, detail) {
+  diamond(x, y, '#7aa35a', 0.02);
+  const v = vari[i] || 0;
+  const h = 22 + (v % 7) * 2.2;
+  const peakX = x + 0.46 + ((v >> 2) % 3) * 0.04;
+  const peakY = y + 0.46 + ((v >> 4) % 3) * 0.03;
+  const peak = P(peakX, peakY, h);
+  const n = P(x + 0.50, y + 0.08, 1);
+  const e = P(x + 0.94, y + 0.48, 1);
+  const s = P(x + 0.52, y + 0.94, 1);
+  const w = P(x + 0.06, y + 0.50, 1);
+  const ridge = P(x + 0.70, y + 0.28, h * 0.62);
+  // shaded faces
+  poly([w, peak, n], '#6d6a66');
+  poly([n, peak, ridge], '#7d7973');
+  poly([ridge, peak, e], '#5c5956');
+  // sunlit faces
+  poly([w, s, peak], '#b7b1a6');
+  poly([s, e, peak], '#9c968c');
+  // snow cap
+  const snow = h * 0.72;
+  const sp = P(peakX, peakY, h);
+  const sn = P(peakX, peakY - 0.10, snow);
+  const se = P(peakX + 0.12, peakY, snow);
+  const ss = P(peakX, peakY + 0.11, snow - 1);
+  const sw = P(peakX - 0.11, peakY, snow);
+  poly([sw, sp, sn], '#f4f7fb');
+  poly([sn, sp, se], '#e6eef6');
+  poly([sw, sp, ss], '#ffffff');
+  poly([ss, sp, se], '#f7fbff');
+  if (detail) {
+    for (const [px, py] of [[0.18, 0.78], [0.80, 0.74], [0.30, 0.86]]) {
+      const [tx, ty] = P(x + px, y + py);
+      ctx.fillStyle = '#5a3b22'; ctx.fillRect(tx - 0.6, ty - 4, 1.2, 4);
+      ctx.fillStyle = '#245c2c';
+      ctx.beginPath(); ctx.moveTo(tx, ty - 11); ctx.lineTo(tx - 3.4, ty - 3.5); ctx.lineTo(tx + 3.4, ty - 3.5); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+// town5: extra lifelike details drawn on top of buildings
+function facePt(cx, cy, fx, fy, ax, sg, u, z) {
+  // u in 0..1 along the face
+  if (ax === 'y') return P(cx - fx + 2 * fx * u, cy + sg * (fy + 0.002), z);
+  return P(cx + sg * (fx + 0.002), cy + fy - 2 * fy * u, z);
+}
+function faceRect(cx, cy, fx, fy, ax, sg, u0, u1, z0, z1, col) {
+  poly([facePt(cx, cy, fx, fy, ax, sg, u0, z0), facePt(cx, cy, fx, fy, ax, sg, u1, z0), facePt(cx, cy, fx, fy, ax, sg, u1, z1), facePt(cx, cy, fx, fy, ax, sg, u0, z1)], col);
+}
+function castShadow(x, y, w, h, ext) {
+  poly([P(x + w, y + 0.1), P(x + w + ext, y + 0.1 + ext * 0.6), P(x + w + ext, y + h + ext * 0.6), P(x + 0.1 + ext, y + h + ext * 0.6), P(x + 0.1, y + h)], 'rgba(0,0,0,.13)');
+}
+function dressBuilding(x, y, i, k, lv, v, detail, d) {
+  const sz = Math.max(d.w, d.h);
+  const cx = x + d.w * 0.5, cy = y + d.h * 0.5;
+  const faces = frontFaces();
+  if (k === K.R && lv >= 1) {
+    castShadow(x, y, 1, 1, 0.12 + lv * 0.05);
+    if (lv <= 2) {
+      // lawn, driveway strip, hedge
+      if (detail) {
+        gpoly(x, y, [[0.04, 0.8], [0.3, 0.8], [0.3, 0.98], [0.04, 0.98]], '#5aa34a');
+        gpoly(x, y, [[0.62, 0.78], [0.78, 0.78], [0.78, 0.99], [0.62, 0.99]], '#b9b3a6');
+      }
+      const ox = lv === 1 ? ((v >> 2) % 3 - 1) * 0.06 : 0;
+      const fx = lv === 1 ? 0.22 : 0.3, fy = lv === 1 ? 0.2 : 0.27, h = lv === 1 ? 9 : 17;
+      const [ax, sg] = faces[1];
+      // door with frame, stoop and window frames
+      faceRect(cx + ox, cy, fx, fy, ax, sg, 0.42, 0.58, 0, h * 0.62, '#f3efe6');
+      faceRect(cx + ox, cy, fx, fy, ax, sg, 0.445, 0.555, 0, h * 0.56, ['#6b3f24', '#3b4f6b', '#7a2e2e'][v % 3]);
+      const st = facePt(cx + ox, cy, fx, fy, ax, sg, 0.5, 0);
+      ctx.fillStyle = '#cfc8ba'; ctx.fillRect(st[0] - 3, st[1] - 1, 6, 2);
+      if (detail) {
+        for (const u of lv === 1 ? [0.2, 0.8] : [0.18, 0.82]) {
+          faceRect(cx + ox, cy, fx, fy, ax, sg, u - 0.08, u + 0.08, h * 0.35, h * 0.78, '#f7f4ec');
+          faceRect(cx + ox, cy, fx, fy, ax, sg, u - 0.06, u + 0.06, h * 0.39, h * 0.74, '#9cc4e0');
+          const m1 = facePt(cx + ox, cy, fx, fy, ax, sg, u, h * 0.39), m2 = facePt(cx + ox, cy, fx, fy, ax, sg, u, h * 0.74);
+          ctx.strokeStyle = '#f7f4ec'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(m1[0], m1[1]); ctx.lineTo(m2[0], m2[1]); ctx.stroke();
+        }
+        if (lv === 2) for (const u of [0.2, 0.5, 0.8]) faceRect(cx + ox, cy, fx, fy, ax, sg, u - 0.06, u + 0.06, h * 0.06, h * 0.26, '#8fb6d4');
+      }
+      // chimney
+      box(cx + ox + 0.12, cy - 0.08, 0.035, 0.035, 6, '#8d4a3a', h + (lv === 1 ? 4 : 6));
+      // roof ridge highlight
+      if (detail) { const r1 = P(cx + ox - fx - 0.02, cy, h + (lv === 1 ? 8.5 : 9.5)), r2 = P(cx + ox + fx + 0.02, cy, h + (lv === 1 ? 8.5 : 9.5)); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(r1[0], r1[1]); ctx.lineTo(r2[0], r2[1]); ctx.stroke(); }
+    } else {
+      // apartment block: entrance canopy and rooftop details
+      const [ax, sg] = faces[0];
+      faceRect(cx, cy, 0.35, 0.35, ax, sg, 0.42, 0.58, 0, 5, '#2f3e4e');
+      if (detail) box(cx, cy, 0.12, 0.12, 2.5, '#8a8f96', 34 + (v % 4) * 7);
+    }
+  } else if (k === K.C && lv >= 1) {
+    castShadow(x, y, 1, 1, 0.12);
+    if (detail) {
+      const [ax, sg] = faces[1];
+      if (lv === 1) {
+        // striped awning over ground-floor display windows
+        const aw = ['#d7263d', '#2e86de', '#2fa84f', '#f4a300'][v % 4];
+        for (let sgm = 0; sgm < 6; sgm++) faceRect(cx, cy, 0.345, 0.305, ax, sg, sgm / 6, (sgm + 1) / 6, 7.2, 9.2, sgm % 2 ? '#fbfaf6' : aw);
+        faceRect(cx, cy, 0.345, 0.305, ax, sg, 0.44, 0.56, 0, 6.4, '#3b2a1e');
+      } else {
+        faceRect(cx, cy, lv === 2 ? 0.37 : 0.4, lv === 2 ? 0.37 : 0.4, ax, sg, 0.05, 0.95, 0, 6, lv === 2 ? '#a9d3f0' : '#cfe6f5');
+        box(cx + 0.15, cy - 0.12, 0.08, 0.07, 3, '#9aa1a8', lv === 2 ? 24 + (v % 3) * 5 : 8);
+      }
+    }
+  } else if (k === K.OFFICE) {
+    castShadow(x, y, 1, 1, 0.14);
+    if (detail) {
+      // glass mullion grid + sky reflection streak
+      const olv = Math.max(1, lv || 1), h = olv === 1 ? 22 : olv === 2 ? 36 : 54 + (v % 3) * 6;
+      for (const [ax, sg] of faces) {
+        for (let c = 1; c < 4; c++) {
+          const p1 = facePt(cx, cy, 0.33, 0.33, ax, sg, c / 4, 5), p2 = facePt(cx, cy, 0.33, 0.33, ax, sg, c / 4, 5 + h);
+          ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+        }
+        faceRect(cx, cy, 0.33, 0.33, ax, sg, 0.55, 0.68, 6, 4 + h, 'rgba(255,255,255,.16)');
+      }
+    }
+  } else if (k === K.I && lv >= 1) {
+    castShadow(x, y, 1, 1, 0.12);
+    if (detail) {
+      const [ax, sg] = faces[0];
+      faceRect(cx, cy, 0.34, 0.3, ax, sg, 0.08, 0.3, 0, 6.5, '#5b5147'); // loading door
+      for (let z = 1.5; z < 6.5; z += 1.6) faceRect(cx, cy, 0.34, 0.3, ax, sg, 0.08, 0.3, z, z + 0.3, 'rgba(255,255,255,.18)');
+    }
+  } else if (k === K.WAREHOUSE) {
+    if (detail) {
+      const [ax, sg] = faces[1];
+      for (const u of [0.2, 0.5, 0.8]) {
+        faceRect(cx - 0.04, cy - 0.04, 0.38, 0.32, ax, sg, u - 0.09, u + 0.09, 0, 7, '#6d7882');
+        faceRect(cx - 0.04, cy - 0.04, 0.38, 0.32, ax, sg, u - 0.11, u + 0.11, 7, 8, '#3f4c58'); // dock awning
+      }
+      // parked semi trailer with cab
+      box(x + 0.66, y + 0.8, 0.2, 0.065, 5.5, '#f2f4f7', 1.2);
+      box(x + 0.9, y + 0.8, 0.05, 0.06, 4.6, '#c0392b', 1.2);
+    }
+  } else if (k === K.FARM) {
+    if (detail) {
+      // barn door + trim, silo bands
+      const [ax, sg] = faces[1];
+      faceRect(x + 0.36, y + 0.3, 0.22, 0.17, ax, sg, 0.36, 0.64, 0, 7, '#f1ece2');
+      faceRect(x + 0.36, y + 0.3, 0.22, 0.17, ax, sg, 0.39, 0.61, 0, 6.4, '#8e241d');
+      const [sx, sy] = P(x + 0.74, y + 0.26, 0);
+      ctx.strokeStyle = 'rgba(90,100,110,.45)'; ctx.lineWidth = 0.7;
+      for (const z of [5, 10, 15]) { ctx.beginPath(); ctx.ellipse(sx, sy - z, 4.2, 2.1, 0, 0, Math.PI); ctx.stroke(); }
+    }
+  } else if (k === K.FIRE) {
+    if (detail) {
+      const [ax, sg] = faces[1];
+      for (const u of [0.3, 0.7]) {
+        faceRect(cx, cy, 0.36, 0.32, ax, sg, u - 0.14, u + 0.14, 0, 9, '#f1ece2');
+        faceRect(cx, cy, 0.36, 0.32, ax, sg, u - 0.12, u + 0.12, 0, 8.4, '#b9c3cc');
+        for (let z = 2; z < 8.4; z += 2) faceRect(cx, cy, 0.36, 0.32, ax, sg, u - 0.12, u + 0.12, z, z + 0.35, '#8d99a3');
+      }
+    }
+  } else if (k === K.SCHOOL) {
+    // cupola
+    box(cx, cy, 0.07, 0.07, 5, '#f4efe4', 20);
+    roof(cx, cy, 0.09, 0.09, 25, 4, '#9b3d2a');
+  } else if (k === K.POLICE) {
+    if (detail) { const [ax, sg] = faces[1]; faceRect(cx, cy, 0.34, 0.32, ax, sg, 0.42, 0.58, 0, 7, '#e8eef5'); }
+  } else if (k === K.MALL && sz >= 2) {
+    if (detail) {
+      // rooftop HVAC units and parking rows in front
+      box(x + 0.55, y + 0.5, 0.1, 0.08, 2.5, '#9aa1a8', 17.2);
+      box(x + 1.45, y + 0.55, 0.1, 0.08, 2.5, '#9aa1a8', 17.2);
+    }
+  } else if (k === K.STADIUM && sz >= 2) {
+    if (detail) {
+      // end zones
+      const bh = 21;
+      for (const f of [-0.5, 0.42]) {
+        const a = P(cx + f, cy - 0.33, bh - 8), b = P(cx + f + 0.08, cy - 0.33, bh - 8), c = P(cx + f + 0.08, cy + 0.33, bh - 8), e = P(cx + f, cy + 0.33, bh - 8);
+        poly([a, b, c, e], 'rgba(30,80,160,.55)');
+      }
+    }
+  }
+}
+// ================= town5: Mayor's Mansion, Crops, Airport =================
+function hippedRoof(cx, cy, fx, fy, z0, rh, col, ridge) {
+  // ridge along x, shortened by `ridge` at each end
+  const t = P(cx - fx, cy - fy, z0), r = P(cx + fx, cy - fy, z0), b = P(cx + fx, cy + fy, z0), l = P(cx - fx, cy + fy, z0);
+  const r1 = P(cx - fx + ridge, cy, z0 + rh), r2 = P(cx + fx - ridge, cy, z0 + rh);
+  const sides = [
+    { d: viewDepth(cx, cy - fy), pts: [t, r, r2, r1], sh: 0.14 },
+    { d: viewDepth(cx - fx, cy), pts: [l, t, r1], sh: -0.02 },
+    { d: viewDepth(cx, cy + fy), pts: [l, b, r2, r1], sh: -0.1 },
+    { d: viewDepth(cx + fx, cy), pts: [b, r, r2], sh: -0.3 },
+  ].sort((p, q) => p.d - q.d);
+  for (const f of sides) poly(f.pts, shade(col, f.sh));
+  ctx.strokeStyle = shade(col, 0.3); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(r1[0], r1[1]); ctx.lineTo(r2[0], r2[1]); ctx.stroke();
+}
+function groundEllipse(gx, gy, rx, ry, col) { const [bx, by] = P(gx, gy, 0.05); ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+function drawMansion(x, y, i, detail) {
+  // 2x2 Mayor's Mansion: lawn, circular drive, hedges, fountain, brick manor with hipped roof, white portico
+  poly([P(x + 0.03, y + 0.03), P(x + 1.97, y + 0.03), P(x + 1.97, y + 1.97), P(x + 0.03, y + 1.97)], '#5fae4c');
+  poly([P(x + 0.08, y + 0.08), P(x + 1.92, y + 0.08), P(x + 1.92, y + 1.92), P(x + 0.08, y + 1.92)], '#6cbb55');
+  // circular paved driveway on the front lawn
+  groundEllipse(x + 1.0, y + 1.5, 0.62 * HW, 0.62 * HH, '#cfc8b8');
+  groundEllipse(x + 1.0, y + 1.5, 0.34 * HW, 0.34 * HH, '#6cbb55');
+  groundEllipse(x + 1.0, y + 1.86, 0.12 * HW, 0.2 * HH, '#cfc8b8');
+  // fountain in the middle of the circle
+  cyl(x + 1.0, y + 1.5, 5.5, 2.2, '#d8d2c4', 0);
+  groundEllipse(x + 1.0, y + 1.5, 4.2, 2.1, '#5fb4e0');
+  const [fx0, fy0] = P(x + 1.0, y + 1.5, 2);
+  ctx.strokeStyle = 'rgba(220,245,255,.9)'; ctx.lineWidth = 1;
+  const jet = 4 + Math.sin(time * 5) * 1.2;
+  ctx.beginPath(); ctx.moveTo(fx0, fy0); ctx.quadraticCurveTo(fx0 + 2, fy0 - jet - 2, fx0 + 3.5, fy0 - 1); ctx.moveTo(fx0, fy0); ctx.quadraticCurveTo(fx0 - 2, fy0 - jet - 2, fx0 - 3.5, fy0 - 1); ctx.stroke();
+  cyl(x + 1.0, y + 1.5, 1.4, 5, '#e6e0d2', 2);
+  // hedges around the lawn edge
+  for (const [hx, hy, hw, hh] of [[0.5, 0.1, 0.4, 0.05], [1.5, 0.1, 0.4, 0.05], [0.1, 0.6, 0.05, 0.45], [1.9, 0.6, 0.05, 0.45], [0.12, 1.55, 0.05, 0.32], [1.88, 1.55, 0.05, 0.32]]) {
+    box(x + hx, y + hy, hw, hh, 3.2, '#3d7f36', 0);
+    if (detail) box(x + hx, y + hy, hw * 0.8, hh * 0.8, 0.8, '#4f9a42', 3.2);
+  }
+  // manor: stone base + brick walls
+  const mx = x + 1.0, my = y + 0.78;
+  box(mx + 0.05, my + 0.06, 0.74, 0.5, 1.5, 'rgba(0,0,0,.0)', 0);
+  box(mx, my, 0.72, 0.48, 3, '#cfc6b4', 0);
+  box(mx, my, 0.7, 0.46, 20, '#a8493a', 3);
+  if (detail) {
+    // brick courses
+    ctx.strokeStyle = 'rgba(80,30,20,.18)'; ctx.lineWidth = 0.6;
+    for (const [ax, sg] of frontFaces()) for (let z = 6; z < 22; z += 3.2) {
+      let p1, p2;
+      if (ax === 'y') { const yy = my + sg * 0.465; p1 = P(mx - 0.7, yy, z); p2 = P(mx + 0.7, yy, z); }
+      else { const xx = mx + sg * 0.705; p1 = P(xx, my - 0.46, z); p2 = P(xx, my + 0.46, z); }
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+    }
+  }
+  // white trim band under the roof
+  box(mx, my, 0.72, 0.48, 1.6, '#f4f1ea', 23);
+  hippedRoof(mx, my, 0.8, 0.56, 24.6, 12, '#4a5560', 0.34);
+  // chimneys
+  box(mx - 0.45, my - 0.1, 0.06, 0.06, 9, '#8e3f31', 27); box(mx + 0.45, my - 0.1, 0.06, 0.06, 9, '#8e3f31', 27);
+  // side wings
+  box(mx - 0.62, my + 0.2, 0.16, 0.26, 13, '#a8493a', 0); hippedRoof(mx - 0.62, my + 0.2, 0.2, 0.3, 13, 6, '#4a5560', 0.08);
+  box(mx + 0.62, my + 0.2, 0.16, 0.26, 13, '#a8493a', 0); hippedRoof(mx + 0.62, my + 0.2, 0.2, 0.3, 13, 6, '#4a5560', 0.08);
+  if (detail) {
+    windows(mx, my, 0.7, 0.46, 5, 16, 2, 5, '#f6e7b8');
+    windows(mx - 0.62, my + 0.2, 0.16, 0.26, 2, 10, 1, 1, '#f6e7b8');
+    windows(mx + 0.62, my + 0.2, 0.16, 0.26, 2, 10, 1, 1, '#f6e7b8');
+  }
+  // grand stairs and white portico with columns on the front (+y side)
+  for (let s = 0; s < 3; s++) box(mx, my + 0.5 + 0.2 - s * 0.05, 0.34 + s * 0.03, 0.2 - s * 0.05, 1, '#e4ded0', s);
+  const py = my + 0.62;
+  for (const ox of [-0.27, -0.09, 0.09, 0.27]) cyl(mx + ox, py, 1.7, 17, '#f7f5ef', 3);
+  box(mx, py - 0.06, 0.36, 0.16, 2.2, '#f4f1ea', 20);
+  // pediment
+  {
+    const a = P(mx - 0.36, py + 0.1, 22.2), b = P(mx + 0.36, py + 0.1, 22.2), c = P(mx, py + 0.1, 27.5);
+    poly([a, b, c], '#fbfaf6');
+    const a2 = P(mx - 0.36, py - 0.2, 22.2), c2 = P(mx, py - 0.2, 27.5);
+    poly([a, a2, c2, c], '#e3ded2');
+  }
+  // front door
+  {
+    const d1 = P(mx - 0.06, my + 0.465, 3), d2 = P(mx + 0.06, my + 0.465, 3), d3 = P(mx + 0.06, my + 0.465, 12), d4 = P(mx - 0.06, my + 0.465, 12);
+    poly([d1, d2, d3, d4], '#3b2618');
+  }
+  // flag pole on the lawn
+  {
+    const [px, pyy] = P(x + 0.3, y + 1.2, 0);
+    ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, pyy); ctx.lineTo(px, pyy - 26); ctx.stroke();
+    const wv = Math.sin(time * 4) * 1.2;
+    poly([[px, pyy - 26], [px + 9, pyy - 24 + wv], [px, pyy - 21]], '#2b5f9e');
+  }
+  tree(x + 0.25, y + 0.3, 0.75, 2); tree(x + 1.75, y + 0.32, 0.8, 4);
+}
+function drawCrops(x, y, i, v, detail) {
+  const type = (v >> 2) % 4; // 0 wheat, 1 corn, 2 sunflowers, 3 dark furrows
+  const soils = ['#8a6a3e', '#6f5230', '#7a5a34', '#4e3a26'];
+  poly([P(x + 0.03, y + 0.03), P(x + 0.97, y + 0.03), P(x + 0.97, y + 0.97), P(x + 0.03, y + 0.97)], soils[type]);
+  const rows = 6;
+  for (let r = 0; r < rows; r++) {
+    const oy = 0.08 + r * 0.145;
+    if (type === 0) {
+      gpoly(x, y, [[0.07, oy], [0.93, oy], [0.93, oy + 0.09], [0.07, oy + 0.09]], r % 2 ? '#e0be4e' : '#cfa83c');
+      if (detail) { ctx.strokeStyle = 'rgba(255,236,160,.55)'; ctx.lineWidth = 0.6; const a = P(x + 0.08, y + oy + 0.03), b = P(x + 0.92, y + oy + 0.03); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    } else if (type === 1) {
+      gpoly(x, y, [[0.07, oy], [0.93, oy], [0.93, oy + 0.06], [0.07, oy + 0.06]], '#5c4528');
+      if (detail || cam.z >= 0.8) for (let c = 0; c < 7; c++) {
+        const [px, py] = P(x + 0.12 + c * 0.125, y + oy + 0.07);
+        ctx.fillStyle = c % 2 ? '#3f8f34' : '#4ea03c';
+        ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px + 1.8, py); ctx.lineTo(px - 1.8, py); ctx.closePath(); ctx.fill();
+        if (detail) { ctx.fillStyle = '#f2d24a'; ctx.fillRect(px - 0.5, py - 4, 1, 2); }
+      }
+    } else if (type === 2) {
+      gpoly(x, y, [[0.07, oy], [0.93, oy], [0.93, oy + 0.05], [0.07, oy + 0.05]], '#4f7d33');
+      for (let c = 0; c < 6; c++) {
+        const [px, py] = P(x + 0.14 + c * 0.14, y + oy + 0.06);
+        ctx.strokeStyle = '#3d7a2c'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 5); ctx.stroke();
+        ctx.fillStyle = '#f4c430'; ctx.beginPath(); ctx.arc(px, py - 6, 2.1, 0, 7); ctx.fill();
+        ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.arc(px, py - 6, 0.9, 0, 7); ctx.fill();
+      }
+    } else {
+      gpoly(x, y, [[0.07, oy], [0.93, oy], [0.93, oy + 0.07], [0.07, oy + 0.07]], r % 2 ? '#3e2d1c' : '#5e4630');
+      if (detail && r % 2 === 0) for (let c = 0; c < 8; c++) { const [px, py] = P(x + 0.1 + c * 0.11, y + oy + 0.035); ctx.fillStyle = '#7fb34a'; ctx.fillRect(px, py - 1.5, 1.2, 1.5); }
+    }
+  }
+  // wooden fence edges
+  if (detail || cam.z >= 0.9) {
+    ctx.strokeStyle = '#9a7550'; ctx.lineWidth = 1;
+    const rail = (a, b) => { ctx.beginPath(); ctx.moveTo(a[0], a[1] - 2.5); ctx.lineTo(b[0], b[1] - 2.5); ctx.stroke(); };
+    rail(P(x + 0.02, y + 0.02), P(x + 0.98, y + 0.02)); rail(P(x + 0.02, y + 0.02), P(x + 0.02, y + 0.98));
+    ctx.fillStyle = '#7a5a3a';
+    for (const [px, py] of [[0.02, 0.02], [0.5, 0.02], [0.98, 0.02], [0.02, 0.5], [0.02, 0.98]]) { const [sx, sy] = P(x + px, y + py); ctx.fillRect(sx - 0.6, sy - 5, 1.2, 5); }
+  }
+}
+function drawAirport(x, y, i, detail) {
+  // 2 wide (x) x 8 long (y): runway on the x 0..1 lane, taxiway/apron + terminal + tower + hangar on x 1..2
+  const X0 = x, Y0 = y;
+  // grass verge
+  poly([P(X0 + 0.02, Y0 + 0.02), P(X0 + 1.98, Y0 + 0.02), P(X0 + 1.98, Y0 + 7.98), P(X0 + 0.02, Y0 + 7.98)], '#6aae52');
+  // runway
+  poly([P(X0 + 0.12, Y0 + 0.15), P(X0 + 0.88, Y0 + 0.15), P(X0 + 0.88, Y0 + 7.85), P(X0 + 0.12, Y0 + 7.85)], '#3d4147');
+  poly([P(X0 + 0.16, Y0 + 0.2), P(X0 + 0.84, Y0 + 0.2), P(X0 + 0.84, Y0 + 7.8), P(X0 + 0.16, Y0 + 7.8)], '#454a51');
+  // taxiway + apron
+  poly([P(X0 + 1.02, Y0 + 0.6), P(X0 + 1.2, Y0 + 0.6), P(X0 + 1.2, Y0 + 7.4), P(X0 + 1.02, Y0 + 7.4)], '#555a61');
+  poly([P(X0 + 1.2, Y0 + 2.3), P(X0 + 1.95, Y0 + 2.3), P(X0 + 1.95, Y0 + 5.6), P(X0 + 1.2, Y0 + 5.6)], '#5d626a');
+  // connectors runway <-> taxiway
+  for (const cy of [1.2, 6.8]) poly([P(X0 + 0.84, Y0 + cy - 0.12), P(X0 + 1.04, Y0 + cy - 0.12), P(X0 + 1.04, Y0 + cy + 0.12), P(X0 + 0.84, Y0 + cy + 0.12)], '#555a61');
+  if (detail || cam.z >= 0.7) {
+    // threshold piano keys at both ends
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const yb of [0.32, 7.36]) for (let s = 0; s < 6; s++) {
+      const xa = 0.19 + s * 0.105;
+      gpoly(X0, Y0, [[xa, yb], [xa + 0.06, yb], [xa + 0.06, yb + 0.32], [xa, yb + 0.32]], 'rgba(255,255,255,.9)');
+    }
+    // dashed centerline
+    for (let yy = 0.85; yy < 7.1; yy += 0.42) gpoly(X0, Y0, [[0.485, yy], [0.515, yy], [0.515, yy + 0.24], [0.485, yy + 0.24]], 'rgba(255,255,255,.9)');
+    // touchdown zone markers
+    for (const yy of [1.3, 6.4]) { gpoly(X0, Y0, [[0.27, yy], [0.36, yy], [0.36, yy + 0.3], [0.27, yy + 0.3]], 'rgba(255,255,255,.85)'); gpoly(X0, Y0, [[0.64, yy], [0.73, yy], [0.73, yy + 0.3], [0.64, yy + 0.3]], 'rgba(255,255,255,.85)'); }
+    // runway edge lights
+    for (let yy = 0.3; yy <= 7.75; yy += 0.5) for (const xx of [0.13, 0.87]) {
+      const [lx, ly] = P(X0 + xx, Y0 + yy, 0.5);
+      ctx.fillStyle = (yy < 0.8 || yy > 7.2) ? '#7dff8a' : '#fff4b0'; ctx.beginPath(); ctx.arc(lx, ly, 1.1, 0, 7); ctx.fill();
+    }
+    // taxiway centerline
+    ctx.strokeStyle = '#f2d04b'; ctx.lineWidth = 0.8; ctx.beginPath();
+    let a = P(X0 + 1.11, Y0 + 0.65), b = P(X0 + 1.11, Y0 + 7.35); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  // terminal: modern glass building
+  box(X0 + 1.62, Y0 + 3.95, 0.3, 1.25, 16, '#dfe6ec', 0);
+  box(X0 + 1.62, Y0 + 3.95, 0.33, 1.28, 2, '#2b5f9e', 16);
+  if (detail) {
+    windows(X0 + 1.62, Y0 + 3.95, 0.3, 1.25, 2, 13, 2, 7, '#8fd0f2');
+    // roof skylight strip
+    gpoly(X0, Y0, [[1.5, 3.2], [1.74, 3.2], [1.74, 4.7], [1.5, 4.7]], '#a9d8f5');
+  }
+  // jet bridges from terminal toward apron
+  for (const jy of [3.25, 4.65]) {
+    box(X0 + 1.24, Y0 + jy, 0.1, 0.07, 3, '#c9ced4', 6);
+    box(X0 + 1.15, Y0 + jy, 0.05, 0.09, 4, '#aeb6bf', 5);
+  }
+  // control tower
+  cyl(X0 + 1.55, Y0 + 1.35, 4.2, 40, '#cfd5db', 0);
+  cyl(X0 + 1.55, Y0 + 1.35, 7.5, 7, '#6fb4dc', 40);
+  cyl(X0 + 1.55, Y0 + 1.35, 8, 1.6, '#e8ecef', 47);
+  {
+    const [tx, ty] = P(X0 + 1.55, Y0 + 1.35, 49);
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty - 8); ctx.stroke();
+    if (Math.sin(time * 5) > 0) { ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(tx, ty - 8, 1.8, 0, 7); ctx.fill(); }
+  }
+  // hangar with curved roof
+  box(X0 + 1.58, Y0 + 6.55, 0.34, 0.75, 12, '#b8bec6', 0);
+  {
+    const segs = 8;
+    for (let s = 0; s < segs; s++) {
+      const a0 = Math.PI * s / segs, a1 = Math.PI * (s + 1) / segs;
+      const u0 = X0 + 1.58 - Math.cos(a0) * 0.36, h0 = 12 + Math.sin(a0) * 7;
+      const u1 = X0 + 1.58 - Math.cos(a1) * 0.36, h1 = 12 + Math.sin(a1) * 7;
+      hpoly([[u0, Y0 + 5.8, h0], [u1, Y0 + 5.8, h1], [u1, Y0 + 7.3, h1], [u0, Y0 + 7.3, h0]], s < segs / 2 ? '#8d99a6' : '#74808c');
+    }
+    if (detail) { const d1 = P(X0 + 1.235, Y0 + 6.2, 0), d2 = P(X0 + 1.235, Y0 + 6.9, 0), d3 = P(X0 + 1.235, Y0 + 6.9, 9), d4 = P(X0 + 1.235, Y0 + 6.2, 9); poly([d1, d2, d3, d4], '#4d5966'); }
+  }
+  // parked planes on the apron
+  drawPlane(X0 + 1.42, Y0 + 3.25, -1, 0, 0, '#f4f6f8', '#2b6cb0', 0.8);
+  drawPlane(X0 + 1.42, Y0 + 4.65, -1, 0, 0, '#f4f6f8', '#c0392b', 0.8);
+  drawPlane(X0 + 1.35, Y0 + 6.0, 0, 1, 0, '#f7f1d8', '#d69e2e', 0.55);
+  // animated airplane: taxis, takes off down the runway and climbs, circles back
+  const cyc = (time * 0.06 + hash(i, 3)) % 1;
+  let py, pz = 0, pitch = 0;
+  if (cyc < 0.25) { py = 7.3 - (cyc / 0.25) * 0.0; py = 7.3; const tx = 1.1; drawPlane(X0 + tx, Y0 + py - (cyc / 0.25) * 0.0, 0, -1, 0, '#ffffff', '#1d4e89', 1); return; }
+  if (cyc < 0.45) { const f = (cyc - 0.25) / 0.2; py = 7.3 - f * 2.2; }
+  else if (cyc < 0.8) { const f = (cyc - 0.45) / 0.35; py = 5.1 - f * 5.0; pz = f * f * 70; pitch = f * 0.35; }
+  else return; // out of sight, lining up again
+  drawPlane(X0 + 0.5, Y0 + py, 0, -1, pz, '#ffffff', '#1d4e89', 1, pitch);
+}
+// simple isometric airliner; (dx,dy) heading in grid space; s scale
+function drawPlane(gx, gy, dx, dy, z, col, accent, s, pitch = 0) {
+  const px = -dy, py = dx;
+  const at = (f, sd, h) => P(gx + dx * f * s + px * sd * s, gy + dy * f * s + py * sd * s, z + h + f * pitch * 18 * s);
+  if (z < 1) { const sh = [at(0.5, 0.1, 0.05), at(-0.5, 0.1, 0.05), at(-0.5, -0.1, 0.05), at(0.5, -0.1, 0.05)]; poly(sh, 'rgba(0,0,0,.2)'); }
+  else { const sh = [P(gx + dx * 0.5 * s, gy + dy * 0.5 * s, 0.05), P(gx - dx * 0.5 * s, gy - dy * 0.5 * s, 0.05), P(gx - dx * 0.5 * s + px * 0.05, gy - dy * 0.5 * s + py * 0.05, 0.05)]; poly([P(gx + 0.4 * s, gy + 0.1 * s, 0.05), P(gx - 0.4 * s, gy + 0.1 * s, 0.05), P(gx - 0.4 * s, gy - 0.1 * s, 0.05), P(gx + 0.4 * s, gy - 0.1 * s, 0.05)], 'rgba(0,0,0,.12)'); }
+  // wings
+  poly([at(0.12, 0.06, 3.2), at(-0.08, 0.62, 3.6), at(-0.2, 0.62, 3.6), at(-0.12, 0.06, 3.2)], shade(col, -0.12));
+  poly([at(0.12, -0.06, 3.2), at(-0.08, -0.62, 3.6), at(-0.2, -0.62, 3.6), at(-0.12, -0.06, 3.2)], shade(col, -0.22));
+  // engines
+  for (const sd of [0.26, -0.26]) poly([at(0.02, sd - 0.04, 1.2), at(-0.12, sd - 0.04, 1.2), at(-0.12, sd + 0.04, 1.2), at(0.02, sd + 0.04, 1.2)], '#6b7280');
+  // fuselage
+  poly([at(0.5, 0, 3), at(0.36, 0.07, 5.6), at(-0.4, 0.07, 5.8), at(-0.5, 0, 7.5), at(-0.4, -0.07, 5.8), at(0.36, -0.07, 5.6)], col);
+  poly([at(0.5, 0, 3), at(0.36, 0.07, 3), at(-0.42, 0.07, 3), at(-0.42, 0.07, 5.8), at(0.36, 0.07, 5.6)], shade(col, -0.18));
+  // stripe
+  poly([at(0.34, 0.072, 3.6), at(-0.4, 0.072, 3.6), at(-0.4, 0.072, 4.4), at(0.34, 0.072, 4.4)], accent);
+  // tail fin
+  poly([at(-0.36, 0, 5.6), at(-0.5, 0, 7.6), at(-0.52, 0, 12), at(-0.42, 0, 11)], accent);
+  // cockpit windows
+  poly([at(0.4, 0.03, 4.8), at(0.34, 0.072, 4.6), at(0.34, 0.072, 5.4), at(0.4, 0.03, 5.5)], '#2c4a66');
 }
 function puff(gx, gy, h, detail, rate) {
   if (!detail || !G.speed || smoke.length > 260 || Math.random() > rate) return;
@@ -1248,14 +2266,52 @@ function overlayColor(i) {
   if (overlayMode === 'power') { if (isConsumer(k)) return powered[a] ? 'rgba(255,215,0,.55)' : 'rgba(220,40,40,.6)'; if (k === K.POWER || k === K.WIND) return 'rgba(40,120,255,.6)'; if (CIVIC_USE[k]) return 'rgba(255,215,0,.22)'; return null; }
   if (overlayMode === 'land') { const v = land[i] / 100; return `hsla(${v * 130},85%,50%,.55)`; }
   if (overlayMode === 'poll') { const v = poll[i] / 100; return v > 0.02 ? `rgba(110,70,30,${0.15 + v * 0.65})` : null; }
+  if (overlayMode === 'traffic') {
+    if (!roadLikeK(k) || k === K.BRIDGE) return k === K.BRIDGE ? 'rgba(120,120,120,.35)' : null;
+    const r = trafficRatio(i);
+    return r < 0.6 ? 'rgba(40,190,70,.55)' : r < 1 ? 'rgba(245,180,30,.62)' : 'rgba(225,40,40,.68)';
+  }
   if (overlayMode === 'svc') { const n = covP[i] + covF[i] + covS[i]; return n ? `rgba(60,110,220,${0.15 + n * 0.17})` : null; }
   return null;
+}
+
+
+// town5: yellow taxis on the streets, 3-4 per Taxi Company, capped
+function taxiWanted() {
+  const n = stats.taxis || 0;
+  if (!n) return 0;
+  return Math.min(16, n * 4);
+}
+function syncTaxis() {
+  const wantT = taxiWanted();
+  let have = 0;
+  for (const c of cars) if (c.type === 'taxi') have++;
+  if (!wantT) {
+    if (have) cars = cars.filter(c => c.type !== 'taxi');
+    return;
+  }
+  if (have > wantT) {
+    let drop = have - wantT;
+    for (let i = cars.length - 1; i >= 0 && drop > 0; i--) if (cars[i].type === 'taxi') { cars.splice(i, 1); drop--; }
+    return;
+  }
+  if (have >= wantT) return;
+  const roads = [];
+  for (let i = 0; i < N * N; i++) if (kind[i] === K.ROAD || kind[i] === K.BRIDGE || kind[i] === K.XWALK) roads.push(i);
+  if (!roads.length) return;
+  for (let n = have; n < wantT; n++) {
+    const i = roads[(Math.random() * roads.length) | 0], x = i % N, y = (i / N) | 0;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => roadAt(x + dx, y + dy));
+    if (!dirs.length) continue;
+    const [dx, dy] = dirs[(Math.random() * dirs.length) | 0];
+    cars.push({ x, y, dx, dy, t: Math.random(), sp: 0.85 + Math.random() * 0.5, lane: (Math.random() * 3) | 0, col: '#f6c431', type: 'taxi' });
+  }
 }
 
 // ================= cars & smoke =================
 function updateCars(dt) {
   const roadList = [];
-  if (Math.random() < 0.1 || cars.length === 0) for (let i = 0; i < N * N; i++) if (kind[i] === K.ROAD || kind[i] === K.BRIDGE) roadList.push(i);
+  if (Math.random() < 0.1 || cars.length === 0) for (let i = 0; i < N * N; i++) if (kind[i] === K.ROAD || kind[i] === K.BRIDGE || kind[i] === K.XWALK) roadList.push(i);
   const want = Math.min(260, Math.floor(stats.roads * 0.7), Math.floor(stats.pop / 12 + (stats.jobsC + stats.jobsI) / 15));
   if (roadList.length && cars.length < want) {
     for (let n = 0; n < 12 && cars.length < want; n++) {
@@ -1263,14 +2319,15 @@ function updateCars(dt) {
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => roadAt(x + dx, y + dy));
       if (!dirs.length) continue;
       const [dx, dy] = dirs[(Math.random() * dirs.length) | 0];
-      cars.push({ x, y, dx, dy, t: Math.random(), sp: 0.7 + Math.random() * 0.8, col: CARCOL[(Math.random() * CARCOL.length) | 0], big: Math.random() < 0.08, type: (() => { const q = Math.random(); return q < 0.08 ? 'truck' : q < 0.26 ? 'pickup' : q < 0.46 ? 'suv' : 'sedan'; })() });
+      cars.push({ x, y, dx, dy, t: Math.random(), sp: 0.7 + Math.random() * 0.8, lane: (Math.random() * 3) | 0, col: CARCOL[(Math.random() * CARCOL.length) | 0], big: Math.random() < 0.08, type: (() => { const q = Math.random(); return q < 0.08 ? 'truck' : q < 0.24 ? 'pickup' : q < 0.42 ? 'suv' : q < 0.54 ? 'van' : 'sedan'; })() });
     }
   } else if (cars.length > want + 5) cars.length = want;
+  syncTaxis();
   const sf = G.speed ? [0, 1, 1.6, 2.4][G.speed] : 0;
   for (let c = cars.length - 1; c >= 0; c--) {
     const car = cars[c];
     if (!roadAt(car.x, car.y)) { cars.splice(c, 1); continue; }
-    car.t += (dt / 1000) * car.sp * sf;
+    car.t += (dt / 1000) * car.sp * sf * trafficSpeed(idx(car.x, car.y));
     if (!roadAt(car.x + car.dx, car.y + car.dy)) { if (car.t > 0.5) { car.t = 1 - car.t; car.dx = -car.dx; car.dy = -car.dy; } continue; }
     while (car.t >= 1) {
       car.t -= 1; car.x += car.dx; car.y += car.dy;
@@ -1280,61 +2337,132 @@ function updateCars(dt) {
     }
   }
 }
+// congested 2-lane streets slow cars down; widened avenues and boulevards keep traffic moving
+function trafficSpeed(i) {
+  const k = kind[i];
+  if (k !== K.ROAD && k !== K.XWALK) return 1;
+  const lv = roadLanes(i), r = traffic[i] / LANE_CAP[lv];
+  let m = r > 1.3 ? 0.5 : r > 1 ? 0.68 : r > 0.7 ? 0.86 : 1;
+  if (lv === 1) m *= 1.08; else if (lv === 2) m *= 1.15;
+  return m;
+}
+const LANE_OFFS = [[0.13], [0.085, 0.235], [0.075, 0.17, 0.265]];
 function carPos(car) {
   // right-hand (American) lane: the driver's right of direction (dx, dy) is (-dy, dx) in grid space,
   // which stays the driver's right on screen at every view rotation
-  const off = 0.13;
+  const ci = inb(car.x, car.y) ? idx(car.x, car.y) : -1;
+  const lv = ci >= 0 && (kind[ci] === K.ROAD || kind[ci] === K.XWALK) ? roadLanes(ci) : 0;
+  const offs = LANE_OFFS[lv];
+  const off = offs[(car.lane || 0) % offs.length];
   return { gx: car.x + 0.5 + car.dx * car.t - car.dy * off, gy: car.y + 0.5 + car.dy * car.t + car.dx * off };
 }
 function carDot(gx, gy, h, r, col) {
   const [bx, by] = P(gx, gy, h);
   ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(bx, by, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
 }
+// town5: height of the driving surface (bridge decks and the sloped approaches leading up to them)
+function roadSurfaceH(gx, gy) {
+  const x = Math.floor(gx), y = Math.floor(gy);
+  if (!inb(x, y)) return 0;
+  const k = kind[idx(x, y)];
+  if (k === K.BRIDGE) return BRIDGE_H;
+  if (k !== K.ROAD && k !== K.XWALK) return 0;
+  const fx = gx - x, fy = gy - y;
+  let h = 0;
+  if (bridgeNextTo(x, y, 1, 0) && fx > 0.5) h = Math.max(h, BRIDGE_H * (fx - 0.5) / 0.5);
+  if (bridgeNextTo(x, y, -1, 0) && fx < 0.5) h = Math.max(h, BRIDGE_H * (0.5 - fx) / 0.5);
+  if (bridgeNextTo(x, y, 0, 1) && fy > 0.5) h = Math.max(h, BRIDGE_H * (fy - 0.5) / 0.5);
+  if (bridgeNextTo(x, y, 0, -1) && fy < 0.5) h = Math.max(h, BRIDGE_H * (0.5 - fy) / 0.5);
+  return h;
+}
 function drawCar(car) {
   const { gx, gy } = carPos(car);
   const dx = car.dx, dy = car.dy, px = -dy, py = dx; // forward and sideways (right) unit vectors
   const type = car.type || (car.big ? 'truck' : 'sedan');
-  const L = type === 'truck' ? 0.21 : type === 'pickup' ? 0.18 : 0.16;
+  const L = type === 'truck' ? 0.21 : type === 'pickup' ? 0.18 : type === 'van' ? 0.18 : 0.16;
   const Wd = type === 'truck' ? 0.09 : 0.08;
-  const col = type === 'truck' ? '#e8e2d0' : car.col;
+  const col = type === 'truck' ? (car.col === '#f5f5f5' ? '#e8e2d0' : shade(car.col, 0.25)) : car.col;
   const at = (f, sd) => [gx + dx * f + px * sd, gy + dy * f + py * sd];
   const ext = (fl, fw) => [Math.abs(dx) * fl + Math.abs(px) * fw, Math.abs(dy) * fl + Math.abs(py) * fw];
-  const onBridge = inb(Math.floor(gx), Math.floor(gy)) && kind[idx(Math.floor(gx), Math.floor(gy))] === K.BRIDGE;
-  const z0 = onBridge ? 5.2 : 1.3;
-  // wheels (dark), drawn before the body so only the outer halves show
+  const surf = roadSurfaceH(gx, gy);
+  const z0 = 1.3 + surf;
+  const hp = (pts, fill) => hpoly(pts.map(([f, sd, h]) => { const [a, b] = at(f, sd); return [a, b, h]; }), fill);
+  const bx = (f, sd, fl, fw, h, c, zz) => { const [a, b] = at(f, sd); const [ex, ey] = ext(fl, fw); box(a, b, ex, ey, h, c, zz); };
+  // soft contact shadow on the asphalt
+  {
+    const pts = [at(L * 1.1, Wd * 1.35), at(-L * 1.1, Wd * 1.35), at(-L * 1.1, -Wd * 1.35), at(L * 1.1, -Wd * 1.35)];
+    poly(pts.map(([a, b]) => P(a + 0.015, b + 0.02, surf + 0.05)), 'rgba(0,0,0,.26)');
+  }
+  // tires with light hubcaps
   const wl = Math.min(0.045, L * 0.28), ww = 0.018;
   for (const f of [L * 0.55, -L * 0.55]) for (const sd of [Wd + 0.004, -Wd - 0.004]) {
-    const [wx, wy] = at(f, sd), [ex, ey] = ext(wl, ww);
-    box(wx, wy, ex, ey, 2.2, '#1d1f22', z0 - 1.3);
+    bx(f, sd, wl, ww, 2.3, '#1b1d20', z0 - 1.3);
+    const [hx, hy] = at(f, sd + Math.sign(sd) * (ww + 0.002));
+    const [sx, sy] = P(hx, hy, z0 - 0.15);
+    ctx.fillStyle = '#c9ced3'; ctx.beginPath(); ctx.arc(sx, sy, 0.75, 0, Math.PI * 2); ctx.fill();
   }
-  // lower body: hood, trunk / bed
-  let [ex, ey] = ext(L, Wd);
-  const bodyH = type === 'suv' ? 4.2 : 3.2;
-  box(gx, gy, ex, ey, bodyH, col, z0);
-  // cabin
+  // wheel arches: dark patches over the wheels on the body sides
+  const bodyH = type === 'suv' || type === 'van' ? 4.2 : 3.2;
+  // lower body
+  bx(0, 0, L, Wd, bodyH, col, z0);
+  // lighter top of the hood / body (lit top already from box); add a subtle hood highlight
+  hp([[L * 0.95, Wd * 0.8, z0 + bodyH + 0.02], [L * 0.45, Wd * 0.8, z0 + bodyH + 0.02], [L * 0.45, -Wd * 0.8, z0 + bodyH + 0.02], [L * 0.95, -Wd * 0.8, z0 + bodyH + 0.02]], shade(col, 0.18));
+  const glass = '#9cc4e4', glassHi = 'rgba(255,255,255,.45)';
   if (type === 'truck') {
-    const [cx, cy] = at(L * 0.62, 0); [ex, ey] = ext(L * 0.3, Wd * 0.95);
-    box(cx, cy, ex, ey, 5.5, col, z0 + bodyH);
-    const [bx, by] = at(-L * 0.3, 0); [ex, ey] = ext(L * 0.62, Wd * 0.8);
-    box(bx, by, ex, ey, 1.2, '#b9b3a4', z0 + bodyH); // cargo box top
+    // cab
+    bx(L * 0.66, 0, L * 0.28, Wd * 0.95, 5.8, col, z0 + bodyH);
+    // windshield on cab front (sloped)
+    hp([[L * 0.95, Wd * 0.8, z0 + bodyH + 1.2], [L * 0.95, -Wd * 0.8, z0 + bodyH + 1.2], [L * 0.93, -Wd * 0.8, z0 + bodyH + 4.8], [L * 0.93, Wd * 0.8, z0 + bodyH + 4.8]], glass);
+    // cargo box, distinct from cab
+    bx(-L * 0.28, 0, L * 0.68, Wd * 1.02, 7.2, '#f1efe8', z0 + bodyH - 0.4);
+    bx(-L * 0.28, 0, L * 0.68, Wd * 1.02, 0.6, '#c94d3a', z0 + bodyH + 6.8);
   } else if (type === 'pickup') {
-    const [cx, cy] = at(L * 0.18, 0); [ex, ey] = ext(L * 0.32, Wd * 0.92);
-    box(cx, cy, ex, ey, 3.4, shade(col, 0.08), z0 + bodyH);
-    const [bx, by] = at(-L * 0.58, 0); [ex, ey] = ext(L * 0.36, Wd * 0.86);
-    box(bx, by, ex, ey, 0.6, shade(col, -0.35), z0 + bodyH); // open bed
+    bx(L * 0.2, 0, L * 0.3, Wd * 0.92, 3.4, shade(col, 0.06), z0 + bodyH);
+    // sloped windshield
+    hp([[L * 0.52, Wd * 0.82, z0 + bodyH + 0.1], [L * 0.52, -Wd * 0.82, z0 + bodyH + 0.1], [L * 0.44, -Wd * 0.82, z0 + bodyH + 3.2], [L * 0.44, Wd * 0.82, z0 + bodyH + 3.2]], glass);
+    hp([[-L * 0.1, Wd * 0.82, z0 + bodyH + 0.1], [-L * 0.1, -Wd * 0.82, z0 + bodyH + 0.1], [-L * 0.06, -Wd * 0.82, z0 + bodyH + 3.1], [-L * 0.06, Wd * 0.82, z0 + bodyH + 3.1]], shade(glass, -0.15));
+    // open bed with side walls and cargo
+    bx(-L * 0.58, 0, L * 0.38, Wd * 0.9, 0.5, shade(col, -0.45), z0 + bodyH);
+    for (const sd of [Wd * 0.86, -Wd * 0.86]) bx(-L * 0.58, sd, L * 0.38, Wd * 0.08, 1.5, col, z0 + bodyH);
+    bx(-L * 0.94, 0, L * 0.04, Wd * 0.9, 1.5, col, z0 + bodyH);
+    if ((car.x + car.y) % 2 === 0) bx(-L * 0.55, 0, L * 0.2, Wd * 0.5, 1.6, '#b08a55', z0 + bodyH + 0.5); // crate in the bed
+  } else if (type === 'van') {
+    bx(-L * 0.08, 0, L * 0.84, Wd * 0.94, 4.4, shade(col, 0.04), z0 + bodyH);
+    hp([[L * 0.78, Wd * 0.84, z0 + bodyH + 0.4], [L * 0.78, -Wd * 0.84, z0 + bodyH + 0.4], [L * 0.72, -Wd * 0.84, z0 + bodyH + 3.9], [L * 0.72, Wd * 0.84, z0 + bodyH + 3.9]], glass);
+    hp([[-L * 0.9, Wd * 0.8, z0 + bodyH + 1.2], [-L * 0.9, -Wd * 0.8, z0 + bodyH + 1.2], [-L * 0.9, -Wd * 0.8, z0 + bodyH + 3.8], [-L * 0.9, Wd * 0.8, z0 + bodyH + 3.8]], shade(glass, -0.1));
   } else {
     const back = type === 'suv' ? -L * 0.08 : -L * 0.1, cl = type === 'suv' ? L * 0.62 : L * 0.48;
-    const [cx, cy] = at(back, 0); [ex, ey] = ext(cl, Wd * 0.86);
     const ch = type === 'suv' ? 3.6 : 2.6;
-    box(cx, cy, ex, ey, ch, type === 'suv' ? shade(col, 0.05) : '#cfe3f2', z0 + bodyH);
-    // roof in body color on sedans
-    if (type !== 'suv') { [ex, ey] = ext(cl * 0.8, Wd * 0.72); box(cx - dx * L * 0.04, cy - dy * L * 0.04, ex, ey, 0.5, col, z0 + bodyH + ch); }
+    bx(back, 0, cl, Wd * 0.86, ch, type === 'suv' ? shade(col, 0.05) : shade(col, -0.05), z0 + bodyH);
+    // cabin glass band: windshield (front, sloped), rear window, side windows
+    const f0 = back + cl, b0 = back - cl;
+    hp([[f0 + L * 0.1, Wd * 0.8, z0 + bodyH + 0.05], [f0 + L * 0.1, -Wd * 0.8, z0 + bodyH + 0.05], [f0 - L * 0.04, -Wd * 0.8, z0 + bodyH + ch - 0.2], [f0 - L * 0.04, Wd * 0.8, z0 + bodyH + ch - 0.2]], glass);
+    hp([[f0 + L * 0.06, Wd * 0.3, z0 + bodyH + 0.9], [f0 + L * 0.06, -Wd * 0.1, z0 + bodyH + 0.9], [f0 + L * 0.01, -Wd * 0.1, z0 + bodyH + ch - 0.5], [f0 + L * 0.01, Wd * 0.3, z0 + bodyH + ch - 0.5]], glassHi);
+    hp([[b0 - L * 0.08, Wd * 0.8, z0 + bodyH + 0.05], [b0 - L * 0.08, -Wd * 0.8, z0 + bodyH + 0.05], [b0 + L * 0.02, -Wd * 0.8, z0 + bodyH + ch - 0.2], [b0 + L * 0.02, Wd * 0.8, z0 + bodyH + ch - 0.2]], shade(glass, -0.12));
+    for (const sd of [Wd * 0.87, -Wd * 0.87]) hp([[f0 - L * 0.08, sd, z0 + bodyH + 0.3], [b0 + L * 0.06, sd, z0 + bodyH + 0.3], [b0 + L * 0.06, sd, z0 + bodyH + ch - 0.3], [f0 - L * 0.14, sd, z0 + bodyH + ch - 0.3]], glass);
+    // roof in body color
+    bx(back - L * 0.02, 0, cl * 0.72, Wd * 0.74, 0.5, shade(col, 0.12), z0 + bodyH + ch);
+    if (type === 'suv') for (const sd of [Wd * 0.6, -Wd * 0.6]) bx(back, sd, cl * 0.6, 0.008, 0.5, '#2b2f33', z0 + bodyH + ch + 0.5); // roof rails
   }
-  // lights: white headlights at the front, red taillights at the back
-  const front = L + 0.004, back = -L - 0.004;
-  for (const sd of [Wd * 0.6, -Wd * 0.6]) {
-    let [lx, ly] = at(front, sd); carDot(lx, ly, z0 + bodyH * 0.55, 1.25, '#fff6b0');
-    [lx, ly] = at(back, sd); carDot(lx, ly, z0 + bodyH * 0.55, 1.15, '#e02020');
+  // front grille, headlights, tail lights
+  {
+    const [gx2, gy2] = at(L + 0.003, 0);
+    carDot(gx2, gy2, z0 + bodyH * 0.45, 1.0, '#2a2d31');
+  }
+  const front = L + 0.004, back2 = -L - 0.004;
+  for (const sd of [Wd * 0.62, -Wd * 0.62]) {
+    let [lx, ly] = at(front, sd); carDot(lx, ly, z0 + bodyH * 0.62, 1.3, '#fff8c8');
+    [lx, ly] = at(back2, sd); carDot(lx, ly, z0 + bodyH * 0.6, 1.15, '#d81f1f');
+  }
+  if (type === 'taxi') {
+    for (const sd of [Wd + 0.002, -Wd - 0.002]) {
+      for (let n = 0; n < 5; n++) {
+        const f = -L * 0.7 + n * L * 0.32;
+        hp([[f, sd, z0 + 1.1], [f + L * 0.28, sd, z0 + 1.1], [f + L * 0.28, sd, z0 + 2.3], [f, sd, z0 + 2.3]], n % 2 ? '#1a1a1a' : '#fff8dc');
+      }
+    }
+    bx(-L * 0.02, 0, L * 0.16, Wd * 0.42, 1.3, '#fff4a8', z0 + bodyH + 5.4);
+    bx(-L * 0.02, 0, L * 0.12, Wd * 0.30, 0.4, '#1a1a1a', z0 + bodyH + 6.6);
   }
 }
 const BOATCOL = ['#ffffff', '#e63946', '#1d6fa5', '#f4a261', '#2a9d8f', '#f1faee'];
@@ -1496,7 +2624,8 @@ function draw(dt) {
       // ground
       if (ground[i] === 1) {
         diamond(x, y, (x + y) % 2 ? '#3d8fc6' : '#3a8ac0');
-        if (detail) { const o = Math.sin(time * 1.5 + x * 0.9 + y * 0.6) * 0.15; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.8; const a = P(x + 0.3 + o, y + 0.5), b = P(x + 0.55 + o, y + 0.5); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+        if (detail) { const o = Math.sin(time * 1.5 + x * 0.9 + y * 0.6) * 0.15; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.8; const a = P(x + 0.3 + o, y + 0.5), b = P(x + 0.55 + o, y + 0.5); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+          const o2 = Math.sin(time * 1.1 + x * 0.5 - y * 0.8) * 0.12; ctx.strokeStyle = 'rgba(190,230,255,.28)'; const a2 = P(x + 0.45 - o2, y + 0.75), b2 = P(x + 0.72 - o2, y + 0.75); ctx.beginPath(); ctx.moveTo(a2[0], a2[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke(); }
       } else {
         diamond(x, y, grassCol[i]);
         const zc = ZONECOL[k];
@@ -1511,7 +2640,7 @@ function draw(dt) {
       if (pickSet && pickSet.has(i)) diamond(x, y, 'rgba(255,200,0,.6)');
       // boats cruise on water UNDER bridges
       const bts = boatMap.get(i); if (bts) for (const bt of bts) drawBoat(bt);
-      if (k === K.ROAD) drawRoad(x, y, i, detail);
+      if (k === K.ROAD || k === K.XWALK) drawRoad(x, y, i, detail);
       else if (k === K.BRIDGE) drawBridge(x, y, i, detail);
       else if (k === K.DOCK) drawDock(x, y, i, detail);
       else if (k === K.RAMP) drawRamp(x, y, i, detail);
@@ -1520,15 +2649,16 @@ function draw(dt) {
       const ws = walkMap.get(i); if (ws && mid) for (const wk of ws) drawWalker(wk);
       const cs = carMap.get(i); if (cs) for (const c of cs) drawCar(c);
       if (k === K.EMPTY && trees[i]) treesOn(x, y, trees[i], i);
-      else if (k !== K.EMPTY && k !== K.ROAD && k !== K.BRIDGE && k !== K.DOCK && k !== K.RAMP && k !== K.PARK && k !== K.PATH) {
-        const a = anchorOf(i), ak = kind[a], sz = tileSize(a);
+      else if (k !== K.EMPTY && k !== K.ROAD && k !== K.XWALK && k !== K.BRIDGE && k !== K.DOCK && k !== K.RAMP && k !== K.PARK && k !== K.PATH) {
+        const a = anchorOf(i), ak = kind[a], dmz = tileDims(a), sz = Math.max(dmz.w, dmz.h);
         const ax = a % N, ay = (a / N) | 0;
-        if (i === frontTileOf(ax, ay, sz)) {
+        if (i === frontTileOf(ax, ay, dmz)) {
           drawBuilding(ax, ay, a, ak, level[a], vari[a], detail, sz);
+          dressBuilding(ax, ay, a, ak, level[a], vari[a], detail, dmz);
           if (mid && blink && isConsumer(ak)) {
             const ih = sz > 1 ? 30 : (level[a] ? 26 : 8);
-            if (!powered[a]) icon(ax + (sz - 1) * 0.5, ay + (sz - 1) * 0.5, '⚡', ih);
-            else if (!hasRoadAcc(a)) icon(ax + (sz - 1) * 0.5, ay + (sz - 1) * 0.5, '🛣️', ih);
+            if (!powered[a]) icon(ax + (dmz.w - 1) * 0.5, ay + (dmz.h - 1) * 0.5, '⚡', ih);
+            else if (!hasRoadAcc(a)) icon(ax + (dmz.w - 1) * 0.5, ay + (dmz.h - 1) * 0.5, '🛣️', ih);
           }
         }
       }
@@ -1537,16 +2667,16 @@ function draw(dt) {
   drawSmoke(dt);
   // hover outline (supports 2x2 tools and 2x2 Move)
   if (hover && inb(hover.x, hover.y) && !drag) {
-    let hc = '#fff', hsz = 1;
+    let hc = '#fff', hw = 1, hh = 1;
     if (tool.id === 'pan' && picked >= 0 && matchMedia('(hover:hover)').matches) {
-      hsz = tileSize(picked);
+      const pdm = tileDims(picked); hw = pdm.w; hh = pdm.h;
       if (idx(hover.x, hover.y) !== picked) hc = moveCheck(picked, hover.x, hover.y).ok ? '#3ddc6a' : '#ff4d4d';
-    } else if (tool.mode === 'one' && tool.kind && kindSize(tool.kind) > 1) {
-      hsz = kindSize(tool.kind);
+    } else if (tool.mode === 'one' && tool.kind && isMulti(tool.kind)) {
+      const pdm = kindDims(tool.kind); hw = pdm.w; hh = pdm.h;
       hc = placeCost(tool, hover.x, hover.y) != null ? '#3ddc6a' : '#ff4d4d';
     }
     ctx.strokeStyle = hc; ctx.lineWidth = (hc === '#fff' ? 1.5 : 3) / z; ctx.beginPath();
-    const a = P(hover.x, hover.y), b = P(hover.x + hsz, hover.y), c = P(hover.x + hsz, hover.y + hsz), d = P(hover.x, hover.y + hsz);
+    const a = P(hover.x, hover.y), b = P(hover.x + hw, hover.y), c = P(hover.x + hw, hover.y + hh), d = P(hover.x, hover.y + hh);
     ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.stroke();
   }
 }
@@ -1557,12 +2687,15 @@ function previewSet() {
   else if (hover && !drag && matchMedia('(hover:hover)').matches) list = [[hover.x, hover.y]];
   if (!list) return null;
   const m = new Map();
-  const sz = tool.kind ? kindSize(tool.kind) : 1;
+  const pd = tool.kind ? kindDims(tool.kind) : { w: 1, h: 1 };
+  placeAxis = drag && drag.mode === 'paint' ? axisOfList(list) : -1;
+  applyList = new Set(list.map(([x, y]) => x + ',' + y));
   for (const [x, y] of list) {
     if (!inb(x, y)) continue;
     const col = placeCost(tool, x, y) != null ? (tool.id === 'bulldoze' ? 'rgba(255,80,40,.5)' : 'rgba(120,255,140,.5)') : 'rgba(255,40,40,.35)';
-    for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) if (inb(x + dx, y + dy)) m.set(idx(x + dx, y + dy), col);
+    for (let dy = 0; dy < pd.h; dy++) for (let dx = 0; dx < pd.w; dx++) if (inb(x + dx, y + dy)) m.set(idx(x + dx, y + dy), col);
   }
+  applyList = null; placeAxis = -1;
   return m;
 }
 
@@ -1577,14 +2710,16 @@ function drawMini() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = idx(x, y), a = anchorOf(i), k = kind[a];
     let c = ground[i] === 1 ? '#3d8fc6' : trees[i] ? '#3f7d3a' : '#79ad57';
-    if (k === K.ROAD || k === K.BRIDGE) c = '#555';
+    if (k === K.ROAD || k === K.BRIDGE || k === K.XWALK) c = '#555';
     else if (k === K.PATH) c = '#e3cfa3';
     else if (k === K.DOCK || k === K.RAMP) c = '#c9a06a';
     else if (k === K.R) c = level[a] ? '#3fbf55' : '#a8dc8c';
-    else if (k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER) c = (k === K.C && !level[a]) ? '#a6cdf5' : '#2d8ee6';
+    else if (k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER || k === K.TAXI || k === K.GAS || k === K.EV || k === K.WATERPARK) c = (k === K.C && !level[a]) ? '#a6cdf5' : '#2d8ee6';
     else if (k === K.FARM) c = '#b5c84a';
     else if (k === K.I || k === K.WAREHOUSE || k === K.FACTORY) c = (k === K.I && !level[a]) ? '#f3dd8e' : '#e0ac10';
-    else if (k === K.PARK) c = '#5cd35c'; else if (k > K.PARK) c = '#e6e6e6';
+    else if (k === K.PARK || k === K.PICNIC) c = '#5cd35c';
+    else if (k === K.HILL) c = '#6aa84f';
+    else if (k === K.MOUNTAIN) c = '#8d8a84'; else if (k > K.PARK) c = '#e6e6e6';
     mctx.fillStyle = c;
     const [mvx, mvy] = rotPt(x + 0.5, y + 0.5);
     mctx.fillRect(ox + (mvx - mvy) * HW * s - sz / 2, oy + (mvx + mvy) * HH * s - sz / 4, sz, sz / 2 + 0.6);
@@ -1680,13 +2815,17 @@ function endPointer(e) {
 }
 
 // ================= move tool =================
+function sizeSuffix(a) { const d = tileDims(a); return (d.w > 1 || d.h > 1) ? ' (' + dimsLabel(d) + ')' : ''; }
+function laneName(i) { return ['2-lane Street', '4-lane Avenue', '6-lane Boulevard'][roadLanes(i)]; }
 function tileName(i) {
   const a = anchorOf(i), k = kind[a];
-  if (k) return KNAME[k] + (tileSize(a) > 1 ? ' (2×2)' : '');
+  if (k === K.ROAD && ground[a] !== 1) return laneName(a);
+  if (k === K.XWALK) return 'Crosswalk (' + laneName(a).toLowerCase() + ')';
+  if (k) return KNAME[k] + sizeSuffix(a);
   return trees[i] ? 'Trees' : ground[i] ? 'Water' : 'Open land';
 }
 function moveCheck(from, x, y) {
-  const a = anchorOf(from), sz = tileSize(a), fk = kind[a];
+  const a = anchorOf(from), dm = tileDims(a), sz = Math.max(dm.w, dm.h), fk = kind[a];
   if (!inb(x, y)) return { ok: false, why: 'That is off the map.' };
   const j0 = idx(x, y);
   if (j0 === a) return { ok: false, why: 'same' };
@@ -1696,15 +2835,16 @@ function moveCheck(from, x, y) {
     if (kind[j0] !== K.EMPTY && !oldSet.has(j0)) return { ok: false, why: 'That tile has ' + KNAME[kind[anchorOf(j0)]].toLowerCase() + ' on it.' };
     return { ok: true };
   }
+  if (fk === K.XWALK && ground[j0] === 1) return { ok: false, why: 'Crosswalks stay on dry land.' };
   if (fk === K.BRIDGE) {
     if (ground[j0] !== 1) return { ok: false, why: 'Bridges must go on water tiles.' };
     if (kind[j0] !== K.EMPTY) return { ok: false, why: 'That tile has ' + KNAME[kind[anchorOf(j0)]].toLowerCase() + ' on it.' };
     return { ok: true };
   }
-  for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
-    if (!inb(x + dx, y + dy)) return { ok: false, why: 'That 2×2 building goes off the map.' };
+  for (let dy = 0; dy < dm.h; dy++) for (let dx = 0; dx < dm.w; dx++) {
+    if (!inb(x + dx, y + dy)) return { ok: false, why: 'That ' + dimsLabel(dm) + ' building goes off the map.' };
     const j = idx(x + dx, y + dy), water = ground[j] === 1;
-    if (kind[j] !== K.EMPTY && !oldSet.has(j)) return { ok: false, why: 'That space has ' + KNAME[kind[anchorOf(j)]].toLowerCase() + ' on it. Pick an open ' + (sz > 1 ? '2×2 area.' : 'tile.') };
+    if (kind[j] !== K.EMPTY && !oldSet.has(j)) return { ok: false, why: 'That space has ' + KNAME[kind[anchorOf(j)]].toLowerCase() + ' on it. Pick an open ' + (sz > 1 ? dimsLabel(dm) + ' area.' : 'tile.') };
     if (fk === K.ROAD) continue; // roads may cross water (they become bridges)
     if (water) return { ok: false, why: 'That is water. Pick dry, open land.' };
     if (!fk && trees[j]) return { ok: false, why: 'There are already trees there. Pick open land.' };
@@ -1717,7 +2857,7 @@ function updateMoveBar() {
   bar.classList.add('show');
   bar.classList.toggle('hold', picked >= 0);
   $('moveTxt').textContent = picked >= 0
-    ? '✋ Holding ' + tileName(picked) + '. Tap an open ' + (tileSize(picked) > 1 ? '2×2 spot' : 'tile') + ' to put it down.'
+    ? '✋ Holding ' + tileName(picked) + '. Tap an open ' + (tileSize(picked) > 1 ? dimsLabel(tileDims(picked)) + ' spot' : 'tile') + ' to put it down.'
     : '✋ Move: tap a road, building or trees to pick it up. Drag to look around.';
   $('moveCancel').style.display = picked >= 0 ? '' : 'none';
   positionMoveBar();
@@ -1770,7 +2910,7 @@ function showTip(e) {
   else if (hover && inb(hover.x, hover.y)) {
     const i = idx(hover.x, hover.y);
     if (tool.mode) { const c = placeCost(tool, hover.x, hover.y); text = c != null ? `${tool.name} $${fmt(c)}` : ''; }
-    else { const a = anchorOf(i), ak = kind[a]; text = ak ? KNAME[ak] + (tileSize(a) > 1 ? ' (2×2)' : '') + (level[a] && (ak === K.R || ak === K.C || ak === K.I || ak === K.OFFICE) ? ` (level ${level[a]})` : '') : ground[i] ? 'Water' : trees[i] ? 'Trees' : ''; }
+    else { const a = anchorOf(i), ak = kind[a]; text = ak ? KNAME[ak] + sizeSuffix(a) + (level[a] && (ak === K.R || ak === K.C || ak === K.I || ak === K.OFFICE) ? ` (level ${level[a]})` : '') : ground[i] ? 'Water' : trees[i] ? 'Trees' : ''; }
   }
   if (!text) { tip.style.display = 'none'; return; }
   tip.textContent = text; tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 16 + 'px';
@@ -1796,7 +2936,7 @@ function buildTools() {
   for (const t of TOOLS) {
     const b = document.createElement('button'); b.className = 'tool'; b.dataset.id = t.id;
     b.title = t.tip + (t.key ? ` (key: ${t.key.toUpperCase()})` : '');
-    b.innerHTML = `${t.size > 1 ? `<span class="sz">${t.size}×${t.size}</span>` : ''}<span class="ic">${t.icon}</span>${t.name}${t.cost ? `<span class="pr">$${fmt(t.cost)}</span>` : ''}`;
+    b.innerHTML = `${t.w ? `<span class="sz">${t.w}×${t.h}</span>` : t.size > 1 ? `<span class="sz">${t.size}×${t.size}</span>` : ''}<span class="ic">${t.icon}</span>${t.name}${t.cost ? `<span class="pr">$${fmt(t.cost)}</span>` : ''}`;
     b.onclick = () => selectTool(t);
     el.appendChild(b);
   }
@@ -1876,12 +3016,32 @@ function updateUI() {
   refreshTools();
   if (selected >= 0 && $('info').style.display === 'block' && G.day % 5 === 0) showInfo(selected, true);
 }
+function roadInfoHtml(i) {
+  const lv = roadLanes(i), r = trafficRatio(i);
+  const col = r < 0.6 ? '#2f9e44' : r < 1 ? '#c98a00' : '#d7263d';
+  let h = `<div>${['2 lanes', '4 lanes', '6 lanes'][lv]} · capacity ${LANE_CAP[lv]} · upkeep $${LANE_UPKEEP[lv].toFixed(2)}/month</div>`;
+  h += `<div style="color:${col};font-weight:600">🚦 ${trafficWord(i)} <span style="font-weight:400;color:#6b7680">(${Math.round(traffic[i])} of ${LANE_CAP[lv]})</span></div>`;
+  if (lv < 2) h += `<button class="zoomin widenbtn" onclick="widenTile(${i})">⬆️ Widen to ${(lv + 1) * 2 + 2} lanes ($${WIDEN_COST[lv + 1]})</button>`;
+  else h += `<div style="font-size:13px;color:#6b7680">Widest street: 6-lane Boulevard</div>`;
+  return h;
+}
+function widenTile(i) {
+  if (kind[i] !== K.ROAD && kind[i] !== K.XWALK) return;
+  const lv = roadLanes(i);
+  if (lv >= 2) { toast('This street is already a 6-lane Boulevard.'); return; }
+  const c = WIDEN_COST[lv + 1];
+  if (G.money < c) { toast('💸 Not enough money to widen this street.'); return; }
+  G.money -= c; level[i] = lv + 1;
+  dirty = true; miniDirty = true; recalc(); countStats(); updateUI(); save();
+  showInfo(i);
+  toast('🛣️ Widened to ' + laneName(i) + '.');
+}
 function showInfo(i, quiet) {
   i = anchorOf(i);
   selected = i;
   const x = i % N, y = (i / N) | 0, k = kind[i], lv = level[i], sz = tileSize(i);
   const yes = (b, good, bad) => `<span class="${b ? 'ok' : 'bad'}">${b ? '✓ ' + good : '✗ ' + bad}</span>`;
-  let h = `<button class="x" onclick="hideInfo()">✕</button><h3>${k ? KNAME[k] + (sz > 1 ? ' (2×2)' : '') : ground[i] ? '🌊 Water' : trees[i] ? '🌲 Woods' : '🌾 Open land'}</h3>`;
+  let h = `<button class="x" onclick="hideInfo()">✕</button><h3>${k ? ((k === K.ROAD && ground[i] !== 1) ? laneName(i) : k === K.XWALK ? 'Crosswalk' : KNAME[k] + sizeSuffix(i)) : ground[i] ? '🌊 Water' : trees[i] ? '🌲 Woods' : '🌾 Open land'}</h3>`;
   if (k === K.R || k === K.C || k === K.I || k === K.OFFICE) {
     const word = ['Empty lot', 'Small', 'Medium', 'Large'][lv];
     const pUse = buildingPowerUse(k, lv);
@@ -1892,6 +3052,28 @@ function showInfo(i, quiet) {
     if (k !== K.I && lv >= mx && mx < 3) h += `<div class="bad" style="color:#a76b00">Land value too low to grow bigger. Add parks, schools, police.</div>`;
     const d = k === K.R ? D.r : (k === K.C || k === K.OFFICE) ? D.c : D.i;
     if (d <= 0 && powered[i] && roadAcc[i] && lv < mx) h += `<div style="color:#a76b00">Town doesn't want more ${k === K.R ? 'homes' : (k === K.C || k === K.OFFICE) ? 'shops' : 'industry'} right now.</div>`;
+  } else if (k === K.GAS) {
+    h += `<div>2×2 Commercial · gas station & convenience store · ${CAP[K.GAS][0]} shop jobs · a little local pollution · no upkeep</div>`;
+    h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply} — build a Wind Turbine or Power Plant anywhere)`)}</div><div style="font-size:13px;color:#6b7680">Uses 3 power</div>`;
+    h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
+  } else if (k === K.WATERPARK) {
+    h += `<div>2×2 Waterpark · ${CAP[K.WATERPARK][0]} leisure jobs · strongly raises nearby land value and happiness · zero pollution · upkeep $45/month</div>`;
+    h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply} — build a Wind Turbine or Power Plant anywhere)`)}</div><div style="font-size:13px;color:#6b7680">Uses 4 power</div>`;
+    h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
+  } else if (k === K.HILL) {
+    h += `<div>Rolling hills · scenic land-value boost nearby · no upkeep · no power · zero pollution · bulldoze flattens them back to grass</div>`;
+  } else if (k === K.MOUNTAIN) {
+    h += `<div>Rocky mountain · neighboring peaks form a range · scenic land-value boost nearby · no upkeep · no power · zero pollution · bulldoze flattens it back to grass</div>`;
+  } else if (k === K.PICNIC) {
+    h += `<div>Picnic park · raises nearby land value · zero pollution · no power · upkeep $4/month</div>`;
+  } else if (k === K.EV) {
+    h += `<div>Commercial · electric car charging · ${CAP[K.EV][0]} shop jobs · zero pollution · no upkeep · gently raises nearby land value</div>`;
+    h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply} — build a Wind Turbine or Power Plant anywhere)`)}</div><div style="font-size:13px;color:#6b7680">Uses 4 power</div>`;
+    h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
+  } else if (k === K.TAXI) {
+    h += `<div>2×1 Commercial · dispatch office & taxi stand · ${CAP[K.TAXI][0]} shop jobs · yellow taxis on the streets · gentle boost to shops · no pollution · no upkeep</div>`;
+    h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply} — build a Wind Turbine or Power Plant anywhere)`)}</div><div style="font-size:13px;color:#6b7680">Uses 2 power</div>`;
+    h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
   } else if (k === K.MALL || k === K.FARM || k === K.WAREHOUSE || k === K.FACTORY || k === K.DEALER) {
     const jobs = CAP[k][0], pUse = buildingPowerUse(k, 1);
     const desc = k === K.MALL ? '2×2 Commercial · boosts nearby land value'
@@ -1902,8 +3084,21 @@ function showInfo(i, quiet) {
     h += `<div>${desc} · ${fmt(jobs)} jobs</div>`;
     h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply} — build a Wind Turbine or Power Plant anywhere)`)}</div><div style="font-size:13px;color:#6b7680">Uses ${pUse} power</div>`;
     h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
-  } else if (k === K.ROAD || k === K.BRIDGE) h += `<div>${k === K.BRIDGE || ground[i] ? 'Bridge · cars cross on top, boats pass underneath' : 'Street'} · upkeep $0.40/month</div>`;
-  else if (k === K.PATH) h += `<div>Walking path for people · raises land value nearby a little · no upkeep · cars don't drive here</div>`;
+  } else if (k === K.ROAD || k === K.BRIDGE) {
+    if (k === K.BRIDGE || ground[i]) h += `<div>Bridge · cars cross on top, boats pass underneath · upkeep $0.40/month</div>`;
+    else h += roadInfoHtml(i);
+  } else if (k === K.XWALK) { h += `<div>Crosswalk · a drivable street with a pedestrian crossing · cars drive through, people walk across</div>`; h += roadInfoHtml(i); }
+  else if (k === K.MANSION) h += `<div>Stately landmark · strongly raises land value nearby (within 10 tiles) · civic pride</div><div>Uses 2 power · upkeep $25/month</div>`;
+  else if (k === K.CROPS) {
+    let nearFarm = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(x + dx, y + dy) && kind[idx(x + dx, y + dy)] === K.FARM) nearFarm = true;
+    h += `<div>Clean farm field · ${4 + (nearFarm ? 2 : 0)} farm jobs${nearFarm ? ' (includes +2 next to a Farm)' : ' · +2 if placed next to a Farm'} · zero pollution · no upkeep · no power</div>`;
+  } else if (k === K.AIRPORT) {
+    h += `<div>2×8 Airport · ${CAP[K.AIRPORT][0]} jobs · boosts shop demand across town · some noise nearby</div>`;
+    h += `<div>${yes(powered[i], `Powered (town grid ${powerGrid.used}/${powerGrid.supply})`, `Town needs more power (${powerGrid.used}/${powerGrid.supply})`)}</div><div style="font-size:13px;color:#6b7680">Uses 10 power · upkeep $200/month</div>`;
+    h += `<div>${yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles')}</div>`;
+  }
+  else if (k === K.PATH) h += `<div>Straight walking path for people · runs in one direction · raises land value nearby a little · no upkeep · cars don't drive here</div>`;
   else if (k === K.DOCK) h += `<div>Waterfront pier · raises nearby land value &amp; launches sailboats · upkeep $${UPKEEP[k]}/month</div>`;
   else if (k === K.RAMP) h += `<div>Boat launch · raises nearby land value &amp; launches motorboats · upkeep $${UPKEEP[k]}/month</div>`;
   else if (POWER_OUT[k]) h += `<div>+${POWER_OUT[k]} town-wide power · powers the whole town from anywhere${k === K.POWER ? ' · pollutes nearby' : ' · clean'}</div><div>Town grid: ${powerGrid.used} used / ${powerGrid.supply} supply · upkeep $${UPKEEP[k]}/month</div>`;
