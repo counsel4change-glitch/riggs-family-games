@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hometown Builder</title>
-<meta name="build" content="2026-12-25-town5">
+<meta name="build" content="2026-12-25-town6">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <style>
@@ -148,16 +148,16 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
 const N = 64, HW = 32, HH = 16;
 const K = {
   EMPTY: 0, ROAD: 1, R: 2, C: 3, I: 4, PARK: 5, POWER: 6, WIND: 7, POLICE: 8, FIRE: 9, SCHOOL: 10, STADIUM: 11,
-  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22, XWALK: 23, MANSION: 24, CROPS: 25, AIRPORT: 26, TAXI: 27, GAS: 28, EV: 29, WATERPARK: 30, PICNIC: 31, HILL: 32, MOUNTAIN: 33
+  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22, XWALK: 23, MANSION: 24, CROPS: 25, AIRPORT: 26, TAXI: 27, GAS: 28, EV: 29, WATERPARK: 30, PICNIC: 31, HILL: 32, MOUNTAIN: 33, WALL: 34, GATE: 35, CITYHALL: 36
 };
 const KNAME = [
   'Open land', 'Road', 'Homes', 'Shops', 'Industry', 'Park', 'Power plant', 'Wind turbine',
   'Police station', 'Fire station', 'School', 'Stadium',
-  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path', 'Crosswalk', "Mayor's Mansion", 'Crops', 'Airport', 'Taxi company', 'Gas station & mart', 'EV charging station', 'Waterpark', 'Picnic park', 'Hills', 'Mountain'
+  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path', 'Crosswalk', "Mayor's Mansion", 'Crops', 'Airport', 'Taxi company', 'Gas station & mart', 'EV charging station', 'Waterpark', 'Picnic park', 'Hills', 'Mountain', 'Stone wall', 'Metal entrance gate', 'City hall'
 ];
 const SIZE = { [K.POWER]: 2, [K.STADIUM]: 2, [K.MALL]: 2, [K.FACTORY]: 2, [K.DEALER]: 2 };
 // town5: rectangular footprints [w, h] (w along +x, h along +y)
-const DIMS = { [K.POWER]: [2, 2], [K.STADIUM]: [2, 2], [K.MALL]: [2, 2], [K.FACTORY]: [2, 2], [K.DEALER]: [2, 2], [K.MANSION]: [2, 2], [K.AIRPORT]: [2, 8], [K.TAXI]: [2, 1], [K.GAS]: [2, 2], [K.WATERPARK]: [2, 2] };
+const DIMS = { [K.POWER]: [2, 2], [K.STADIUM]: [2, 2], [K.MALL]: [2, 2], [K.FACTORY]: [2, 2], [K.DEALER]: [2, 2], [K.MANSION]: [2, 2], [K.CITYHALL]: [2, 2], [K.AIRPORT]: [2, 8], [K.TAXI]: [2, 1], [K.GAS]: [2, 2], [K.WATERPARK]: [2, 2] };
 const TOOLS = [
   { id: 'inspect', icon: '🔍', name: 'Look', key: 'q', tip: 'Tap a tile to see what is going on. Drag to move around.' },
   { id: 'pan', icon: '✋', name: 'Move', key: 'h', tip: 'Tap a road, building, zone, park or trees to pick it up, then tap an open tile to put it down. Drag to look around.' },
@@ -167,6 +167,8 @@ const TOOLS = [
   { id: 'dock', icon: '⛵', name: 'Boat dock', cost: 350, mode: 'one', kind: K.DOCK, tip: 'Place on water next to land. Raises land value and launches sailboats & cruisers.' },
   { id: 'ramp', icon: '🚤', name: 'Boat ramp', cost: 250, mode: 'one', kind: K.RAMP, tip: 'Place on water next to land. Launches motorboats & fishing boats onto the water.' },
   { id: 'path', icon: '🚶', name: 'Path', cost: 5, mode: 'line', kind: K.PATH, tip: 'Drag to lay a walking path through neighborhoods, parks and along the river. Raises land value a little. Paths run straight in one direction with no branch-offs. Drag a path across a street (or a road across a path) to make a crosswalk. People stroll on it; cars do not.' },
+  { id: 'wall', icon: '🧱', name: 'Stone wall', cost: 15, mode: 'rect', kind: K.WALL, tip: 'Drag to build dressed-stone walls on open land. Walls join neighboring stone walls and metal gates, with stone pillars at corners and ends. Blocks cars and people. $15 a tile, no upkeep, no power, small scenic boost nearby.' },
+  { id: 'gate', icon: '🚪', name: 'Metal gate', cost: 120, mode: 'one', kind: K.GATE, tip: "Metal entrance gate with stone gateposts. Place it on open land or right on a street. Use 🔍 Look and tap the gate to open or close it. Only the Mayor's car may drive through, and only while it is open. Regular traffic never uses it." },
   { id: 'res', icon: '🏠', name: 'Homes', cost: 25, mode: 'rect', kind: K.R, key: '1', tip: 'Drag a box to zone for homes. People move in when there is a road and power.' },
   { id: 'com', icon: '🏪', name: 'Shops', cost: 25, mode: 'rect', kind: K.C, key: '2', tip: 'Drag a box to zone for corner shops and boutiques.' },
   { id: 'office', icon: '🏢', name: 'Offices', cost: 200, mode: 'rect', kind: K.OFFICE, key: '4', tip: 'Modern office building. More commercial jobs and higher taxes; grows taller with high land value.' },
@@ -192,11 +194,12 @@ const TOOLS = [
   { id: 'fire', icon: '🚒', name: 'Fire', cost: 600, mode: 'one', kind: K.FIRE, tip: 'Makes nearby land more valuable.' },
   { id: 'school', icon: '🏫', name: 'School', cost: 900, mode: 'one', kind: K.SCHOOL, tip: 'Families love schools. Big land value boost.' },
   { id: 'mansion', icon: '🏛️', name: 'Mansion', cost: 1500, mode: 'one', kind: K.MANSION, size: 2, tip: "2×2 Mayor's Mansion. A stately landmark that strongly raises nearby land value and town pride. Uses 2 power, $25/month." },
+  { id: 'cityhall', icon: '🏛️', name: 'City hall', cost: 3500, mode: 'one', kind: K.CITYHALL, size: 2, tip: '2×2 City Hall. Grand civic hall with a clock tower, columns and a flagpole. Strong civic land-value boost nearby (within 6 tiles) and civic pride. Uses 4 power, $25/month, zero pollution.' },
   { id: 'airport', icon: '✈️', name: 'Airport', cost: 100000, mode: 'one', kind: K.AIRPORT, size: 2, w: 2, h: 8, tip: '2×8 Airport with a long runway, terminal, control tower and hangar. +120 jobs and a big boost to shop demand. Uses 10 power, $200/month, some noise nearby.' },
   { id: 'stadium', icon: '🏟️', name: 'Stadium', cost: 8000, mode: 'one', kind: K.STADIUM, unlock: 2000, size: 2, tip: '2×2 Stadium. Opens at 2,000 people. Boosts shops across town.' },
   { id: 'bulldoze', icon: '🚜', name: 'Bulldoze', cost: 5, mode: 'rect', key: 'x', tip: 'Drag a box to clear anything.' },
 ];
-const UPKEEP = { [K.WATERPARK]: 45, [K.PICNIC]: 4, [K.MANSION]: 25, [K.AIRPORT]: 200, [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
+const UPKEEP = { [K.CITYHALL]: 25, [K.WATERPARK]: 45, [K.PICNIC]: 4, [K.MANSION]: 25, [K.AIRPORT]: 200, [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
 const CAP = {
   [K.R]: [0, 10, 40, 120],
   [K.C]: [0, 8, 30, 90],
@@ -215,7 +218,7 @@ const CAP = {
   [K.WATERPARK]: [35, 35],
 };
 const POWER_OUT = { [K.POWER]: 150, [K.WIND]: 25 }; // town-wide power grid (town3)
-const CIVIC_USE = { [K.MANSION]: 2, [K.AIRPORT]: 10, [K.POLICE]: 2, [K.FIRE]: 2, [K.SCHOOL]: 3, [K.STADIUM]: 5 };
+const CIVIC_USE = { [K.CITYHALL]: 4, [K.MANSION]: 2, [K.AIRPORT]: 10, [K.POLICE]: 2, [K.FIRE]: 2, [K.SCHOOL]: 3, [K.STADIUM]: 5 };
 const ZONE_USE = [1, 1, 2, 4]; // power a zoned tile uses by level: empty lot, small, medium, large
 const OFFICE_USE = [2, 2, 3, 5];
 const BUILDING_USE = { [K.WATERPARK]: 4, [K.GAS]: 3, [K.EV]: 4, [K.TAXI]: 2, [K.MALL]: 6, [K.FARM]: 1, [K.WAREHOUSE]: 2, [K.FACTORY]: 8, [K.DEALER]: 4 };
@@ -445,12 +448,14 @@ function recalc() {
     else if (k === K.DOCK) area(cx, cy, RADIUS[k], (j) => (extraB[j] = Math.max(extraB[j], 8)));
     else if (k === K.RAMP) area(cx, cy, RADIUS[k], (j) => (extraB[j] = Math.max(extraB[j], 5)));
     else if (k === K.PATH) area(cx, cy, 2, (j) => (pathB[j] = 1));
+    else if (k === K.CITYHALL) area(cx, cy, 6, (j) => (scenicB[j] = Math.max(scenicB[j], 14)));
     else if (k === K.MANSION) area(cx, cy, 10, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 14 * (1 - dd / 14))));
     else if (k === K.CROPS) area(cx, cy, 2, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 2)));
     else if (k === K.EV) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 3 * (1 - dd / 4))));
     else if (k === K.WATERPARK) area(cx, cy, 9, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 14 * (1 - dd / 12))));
     else if (k === K.PICNIC) area(cx, cy, 5, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 9 * (1 - dd / 7))));
     else if (k === K.HILL) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 4 * (1 - dd / 5))));
+    else if (k === K.WALL) area(cx, cy, 2, (j) => (scenicB[j] = Math.max(scenicB[j], 2)));
     else if (k === K.MOUNTAIN) area(cx, cy, 5, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 7 * (1 - dd / 7))));
     if (k === K.AIRPORT) area(cx, cy, 6, (j, dd) => (poll[j] += 14 * (1 - dd / 7)));
     if (k === K.GAS) area(cx, cy, 2, (j, dd) => (poll[j] += 2 * (1 - dd / 3)));
@@ -543,6 +548,7 @@ function countStats() {
     if (k === K.STADIUM) s.stadiums++;
     if (k === K.AIRPORT) { s.airports = (s.airports || 0) + 1; s.jobsC += CAP[K.AIRPORT][0]; }
     if (k === K.MANSION) s.mansions = (s.mansions || 0) + 1;
+    if (k === K.CITYHALL) s.cityhalls = (s.cityhalls || 0) + 1;
     if (k === K.TAXI) s.taxis = (s.taxis || 0) + 1;
     if (k === K.DOCK) s.docks++;
     if (k === K.RAMP) s.ramps++;
@@ -553,7 +559,7 @@ function countStats() {
 function calcDemand() {
   const p = stats.pop, jobs = stats.jobsC + stats.jobsI, workers = p * 0.55, pen = (G.tax - 7) * 0.06;
   D.r = clamp((jobs - workers + 60) / Math.max(100, p * 0.25) - pen, -1, 1);
-  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1 + (stats.airports || 0) * 0.25 + (stats.mansions || 0) * 0.05 + Math.min(0.12, (stats.taxis || 0) * 0.04), -1, 1);
+  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1 + (stats.airports || 0) * 0.25 + ((stats.mansions || 0) + (stats.cityhalls || 0)) * 0.05 + Math.min(0.12, (stats.taxis || 0) * 0.04), -1, 1);
   D.i = clamp((p * 0.33 - stats.jobsI + 25) / Math.max(50, p * 0.08) - pen, -1, 1);
 }
 function maxLevel(k, i) {
@@ -628,11 +634,15 @@ function placeCost(t, x, y) {
     case 'ramp':
       if (!isShoreWater(x, y) || k !== K.EMPTY) return null;
       return t.cost;
+    case 'gate':
+      if (water) return null;
+      if (k === K.EMPTY || k === K.ROAD) return 120 + (k === K.EMPTY ? treeCost(i) : 0);
+      return null;
     case 'tree': if (water || k !== K.EMPTY || trees[i] >= 3) return null; return 5;
     case 'bulldoze': {
       if (k !== K.EMPTY) {
         const ak = kind[anchorOf(i)];
-        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER || ak === K.MANSION) ? 100 : ak === K.AIRPORT ? 200 : 5;
+        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER || ak === K.MANSION || ak === K.CITYHALL) ? 100 : ak === K.AIRPORT ? 200 : 5;
       }
       return trees[i] ? 5 : null;
     }
@@ -653,6 +663,11 @@ function doPlace(t, x, y) {
   const i = idx(x, y);
   if (t.id === 'widen') { if ((kind[i] === K.ROAD || kind[i] === K.XWALK) && roadLanes(i) < 2) level[i] = roadLanes(i) + 1; return; }
   if (t.id === 'tree') { trees[i]++; return; }
+  if (t.id === 'gate') { // town6: gate starts closed; keeps the street's lane level for its driveway
+    const lv = kind[i] === K.ROAD ? roadLanes(i) : 0;
+    trees[i] = 0; kind[i] = K.GATE; level[i] = lv; vari[i] = 0; anchor[i] = -1;
+    return;
+  }
   if (t.id === 'bulldoze') {
     if (kind[i]) clearBuildingAt(i);
     else trees[i] = 0;
@@ -675,7 +690,7 @@ function doPlace(t, x, y) {
     return;
   }
   const sz = kindSize(t.kind);
-  const initLv = (t.kind === K.OFFICE || t.kind === K.FARM || t.kind === K.WAREHOUSE || t.kind === K.MALL || t.kind === K.FACTORY || t.kind === K.DEALER || t.kind === K.CROPS || t.kind === K.MANSION || t.kind === K.AIRPORT || t.kind === K.TAXI || t.kind === K.GAS || t.kind === K.EV || t.kind === K.WATERPARK || t.kind === K.PICNIC) ? 1 : 0;
+  const initLv = (t.kind === K.OFFICE || t.kind === K.FARM || t.kind === K.WAREHOUSE || t.kind === K.MALL || t.kind === K.FACTORY || t.kind === K.DEALER || t.kind === K.CROPS || t.kind === K.MANSION || t.kind === K.CITYHALL || t.kind === K.AIRPORT || t.kind === K.TAXI || t.kind === K.GAS || t.kind === K.EV || t.kind === K.WATERPARK || t.kind === K.PICNIC) ? 1 : 0;
   placeFootprint(x, y, t.kind, initLv, (Math.random() * 256) | 0, sz);
 }
 function tilesFor(t, a, b) {
@@ -793,6 +808,8 @@ function apply(t, list) {
     if (t.id === 'dock' || t.id === 'ramp') toast(`Place ${t.name} on water next to land.`);
     else if (t.id === 'bridge') toast('🌉 Place Bridges on water tiles (drag across a river or lake).');
     else if (t.id === 'path') toast('🚶 Place walking paths on open, dry land, or drag one across a street to make a crosswalk.');
+    else if (t.id === 'wall') toast('🧱 Place Stone walls on open, dry land.');
+    else if (t.id === 'gate') toast('🚪 Place a Metal gate on open, dry land or right on a street.');
     else if (t.id === 'widen') toast('🛣️ Widen works on streets and crosswalks that are not already 6 lanes.');
     else if (t.mode === 'one') { const dd = kindDims(t.kind); toast(isMulti(t.kind) ? `Pick an open ${dimsLabel(dd)} dry area for ${t.name}.` : 'Pick an open, dry tile for that.'); }
   }
@@ -955,7 +972,9 @@ const GLASS = ['#7fa7c9', '#6c95b5', '#8bb7c2', '#7d8fb8'];
 const CARCOL = ['#d7263d', '#2e86de', '#f4a300', '#f5f5f5', '#333a40', '#2fa84f', '#8e44ad', '#16a5a5'];
 const ZONECOL = { [K.R]: ['#a8dc8c', '#2f9e44'], [K.C]: ['#a6cdf5', '#1c7ed6'], [K.I]: ['#f3dd8e', '#d39e00'], [K.OFFICE]: ['#b5d8f5', '#1b6ec2'], [K.FARM]: ['#d6e698', '#8ba82a'], [K.WAREHOUSE]: ['#ead8a2', '#b88b14'] };
 
-function roadAt(x, y) { if (!inb(x, y)) return false; const k = kind[idx(x, y)]; return k === K.ROAD || k === K.BRIDGE || k === K.XWALK; } // isRoadLike: roads, bridges, crosswalks
+function roadAt(x, y) { if (!inb(x, y)) return false; const k = kind[idx(x, y)]; return k === K.ROAD || k === K.BRIDGE || k === K.XWALK; } // isRoadLike: roads, bridges, crosswalks (drivable by regular traffic)
+// town6: pavement neighbours for drawing: roads plus metal gates, so streets join right up to a gate
+function roadPaveAt(x, y) { return roadAt(x, y) || (inb(x, y) && kind[idx(x, y)] === K.GATE); }
 function pathAt(x, y) { return inb(x, y) && kind[idx(x, y)] === K.PATH; }
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function tileAxis(i) { return vari[i] === 1 ? 1 : 0; }
@@ -1068,7 +1087,7 @@ function drawWalker(wk) {
 const BRIDGE_H = 4.8; // height of the bridge deck asphalt
 function bridgeNextTo(x, y, dx, dy) { return inb(x + dx, y + dy) && kind[idx(x + dx, y + dy)] === K.BRIDGE; }
 function drawBridge(x, y, i, detail) {
-  const n = [roadAt(x + 1, y), roadAt(x - 1, y), roadAt(x, y + 1), roadAt(x, y - 1)];
+  const n = [roadPaveAt(x + 1, y), roadPaveAt(x - 1, y), roadPaveAt(x, y + 1), roadPaveAt(x, y - 1)];
   const zDeck = 4.2;
   // stone piers rising from water
   for (const [ox, oy] of [[0.18, 0.18], [0.82, 0.18], [0.18, 0.82], [0.82, 0.82]]) {
@@ -1155,10 +1174,10 @@ function rampLandSide(x, y, dx, dy) {
 }
 function drawRoad(x, y, i, detail) {
   const n = [
-    roadAt(x + 1, y) || rampLandSide(x, y, 1, 0),
-    roadAt(x - 1, y) || rampLandSide(x, y, -1, 0),
-    roadAt(x, y + 1) || rampLandSide(x, y, 0, 1),
-    roadAt(x, y - 1) || rampLandSide(x, y, 0, -1),
+    roadPaveAt(x + 1, y) || rampLandSide(x, y, 1, 0),
+    roadPaveAt(x - 1, y) || rampLandSide(x, y, -1, 0),
+    roadPaveAt(x, y + 1) || rampLandSide(x, y, 0, 1),
+    roadPaveAt(x, y - 1) || rampLandSide(x, y, 0, -1),
   ];
   const br = [bridgeNextTo(x, y, 1, 0), bridgeNextTo(x, y, -1, 0), bridgeNextTo(x, y, 0, 1), bridgeNextTo(x, y, 0, -1)];
   const bridge = ground[i] === 1;
@@ -1237,16 +1256,224 @@ function drawCrosswalkMarks(x, y, i, detail) {
   const apron = (u0, v0, u1, v1) => pa === 0 ? gpoly(x, y, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], '#dcc79b') : gpoly(x, y, [[v0, u0], [v1, u0], [v1, u1], [v0, u1]], '#dcc79b');
   apron(0, 0.3, 0.17, 0.7);
   apron(0.83, 0.3, 1, 0.7);
-  // zebra bars: long side runs along the walking path, bars spaced along the road
-  ctx.fillStyle = 'rgba(250,250,246,.92)';
+  // town6: continental / zebra bars. Each bar is elongated ALONG the road (traffic direction);
+  // the bars sit side by side ACROSS the road from curb to curb, so people walk across the row of bars.
   const bars = 5;
+  const aw = ROAD_W[roadLanes(i)][1] - 0.03; // half width of the asphalt
+  const pitch = (aw * 2) / bars, hw = pitch * 0.29; // half thickness of a bar (across the road)
+  const hl = 0.27; // half length of a bar (along the road)
   for (let b = 0; b < bars; b++) {
-    const c = 0.2 + (b + 0.5) * (0.6 / bars), hw = 0.6 / bars * 0.3;
-    const aw = ROAD_W[roadLanes(i)][1] - 0.02;
-    if (pa === 0) gpoly(x, y, [[0.5 - aw, c - hw], [0.5 + aw, c - hw], [0.5 + aw, c + hw], [0.5 - aw, c + hw]], 'rgba(250,250,246,.92)');
-    else gpoly(x, y, [[c - hw, 0.5 - aw], [c + hw, 0.5 - aw], [c + hw, 0.5 + aw], [c - hw, 0.5 + aw]], 'rgba(250,250,246,.92)');
+    const c = 0.5 - aw + (b + 0.5) * pitch;
+    if (pa === 0) gpoly(x, y, [[c - hw, 0.5 - hl], [c + hw, 0.5 - hl], [c + hw, 0.5 + hl], [c - hw, 0.5 + hl]], 'rgba(250,250,246,.94)'); // road runs along Y
+    else gpoly(x, y, [[0.5 - hl, c - hw], [0.5 + hl, c - hw], [0.5 + hl, c + hw], [0.5 - hl, c + hw]], 'rgba(250,250,246,.94)'); // road runs along X
   }
 }
+
+// ================= town6: stone walls + metal entrance gate =================
+const STONE = '#b3ab9c', STONE_CAP = '#d2cabb', STONE_DARK = '#8d867a';
+function wallLinkK(k) { return k === K.WALL || k === K.GATE; }
+function gateOpen(i) { return (vari[i] & 2) !== 0; }
+// driveway axis of a gate: 0 = runs along X, 1 = runs along Y
+function gateAxis(x, y) {
+  const kk = (dx, dy) => inb(x + dx, y + dy) ? kind[idx(x + dx, y + dy)] : -1;
+  const rd = (dx, dy) => { const k = kk(dx, dy); return k === K.ROAD || k === K.XWALK || k === K.BRIDGE || k === K.GATE; };
+  const wl = (dx, dy) => kk(dx, dy) === K.WALL;
+  const rE = rd(1, 0), rW = rd(-1, 0), rS = rd(0, 1), rN = rd(0, -1);
+  if ((rE || rW) && !(rS || rN)) return 0;
+  if ((rS || rN) && !(rE || rW)) return 1;
+  if (rE && rW && !(rS && rN)) return 0;
+  if (rS && rN && !(rE && rW)) return 1;
+  // no road: the gate sits in a wall line; walls on its sides run across the driveway
+  const wE = wl(1, 0), wW = wl(-1, 0), wS = wl(0, 1), wN = wl(0, -1);
+  if ((wE || wW) && !(wS || wN)) return 1;
+  if ((wS || wN) && !(wE || wW)) return 0;
+  if (wE && wW) return 1;
+  if (wS && wN) return 0;
+  if (rE || rW) return 0;
+  if (rS || rN) return 1;
+  return 0;
+}
+// does the wall at (x,y) connect toward (dx,dy)?
+function wallConnects(x, y, dx, dy) {
+  if (!inb(x + dx, y + dy)) return false;
+  const k = kind[idx(x + dx, y + dy)];
+  if (k === K.WALL) return true;
+  if (k === K.GATE) { const ga = gateAxis(x + dx, y + dy); return ga === 0 ? dy !== 0 : dx !== 0; }
+  return false;
+}
+function strokeSeg(pts, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.stroke(); }
+// a masonry box: shaded faces, horizontal courses and staggered vertical joints on the visible faces
+function masonryBox(cx, cy, fx, fy, h, z0, detail, col = STONE) {
+  box(cx, cy, fx, fy, h, col, z0);
+  if (!detail) return;
+  const faces = frontFaces().map(([ax, sg]) => ({ ax, sg, q: faceQuad(cx, cy, fx, fy, ax, sg, z0, h) })).sort((a, b) => a.q.mx - b.q.mx);
+  const course = 3.2;
+  for (const f of faces) {
+    const half = f.ax === 'x' ? fy : fx;
+    const at = (u, z) => f.ax === 'x' ? P(cx + f.sg * fx, cy + u, z) : P(cx + u, cy + f.sg * fy, z);
+    let row = 0;
+    for (let z = z0 + course; z < z0 + h - 0.4; z += course, row++) {
+      strokeSeg([at(-half, z), at(half, z)], 'rgba(70,64,56,.38)', 0.7);
+      const off = row % 2 ? half * 0.5 : 0;
+      for (let u = -half + off + (row % 2 ? 0 : half * 0.55); u < half - 0.01; u += half * 1.1) {
+        if (u <= -half + 0.01) continue;
+        strokeSeg([at(u, z), at(u, Math.min(z + course, z0 + h))], 'rgba(70,64,56,.32)', 0.6);
+      }
+    }
+  }
+}
+function stonePillar(cx, cy, fx, fy, h, detail) {
+  masonryBox(cx, cy, fx, fy, h, 0, detail, '#aaa294');
+  box(cx, cy, fx + 0.025, fy + 0.025, 1.6, STONE_CAP, h); // cap
+  hpoly([[cx - fx - 0.01, cy - fy - 0.01, h + 1.6], [cx + fx + 0.01, cy - fy - 0.01, h + 1.6], [cx, cy, h + 3.4]], shade(STONE_CAP, 0.06));
+  hpoly([[cx + fx + 0.01, cy - fy - 0.01, h + 1.6], [cx + fx + 0.01, cy + fy + 0.01, h + 1.6], [cx, cy, h + 3.4]], shade(STONE_CAP, -0.12));
+  hpoly([[cx + fx + 0.01, cy + fy + 0.01, h + 1.6], [cx - fx - 0.01, cy + fy + 0.01, h + 1.6], [cx, cy, h + 3.4]], shade(STONE_CAP, -0.04));
+  hpoly([[cx - fx - 0.01, cy + fy + 0.01, h + 1.6], [cx - fx - 0.01, cy - fy - 0.01, h + 1.6], [cx, cy, h + 3.4]], shade(STONE_CAP, 0.02));
+}
+function drawStoneWall(x, y, i, detail) {
+  const c = [wallConnects(x, y, 1, 0), wallConnects(x, y, -1, 0), wallConnects(x, y, 0, 1), wallConnects(x, y, 0, -1)];
+  const n = c.filter(Boolean).length;
+  const straight = n === 2 && ((c[0] && c[1]) || (c[2] && c[3]));
+  const pillar = !straight; // ends, corners, T- and X-junctions, lone blocks
+  const H = 10, T = 0.085;
+  // ground shadow
+  gpoly(x, y, [[0.36, 0.4], [0.66, 0.4], [0.66, 0.66], [0.36, 0.66]], 'rgba(0,0,0,.10)');
+  const seg = (dx, dy) => {
+    // wall run from the centre to the tile edge in direction (dx,dy)
+    if (dx !== 0) {
+      const x0 = dx > 0 ? 0.5 : 0, x1 = dx > 0 ? 1 : 0.5;
+      masonryBox(x + (x0 + x1) / 2, y + 0.5, (x1 - x0) / 2, T, H, 0, detail);
+      box(x + (x0 + x1) / 2, y + 0.5, (x1 - x0) / 2 + 0.001, T + 0.03, 1.5, STONE_CAP, H); // coping
+    } else {
+      const y0 = dy > 0 ? 0.5 : 0, y1 = dy > 0 ? 1 : 0.5;
+      masonryBox(x + 0.5, y + (y0 + y1) / 2, T, (y1 - y0) / 2, H, 0, detail);
+      box(x + 0.5, y + (y0 + y1) / 2, T + 0.03, (y1 - y0) / 2 + 0.001, 1.5, STONE_CAP, H);
+    }
+  };
+  const dd = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // draw back segments first so the pillar overlaps them cleanly
+  const order = [0, 1, 2, 3].filter(k => c[k]).sort((a, b) => viewDepth(x + 0.5 + dd[a][0] * 0.5, y + 0.5 + dd[a][1] * 0.5) - viewDepth(x + 0.5 + dd[b][0] * 0.5, y + 0.5 + dd[b][1] * 0.5));
+  const before = order.filter(k => viewDepth(x + 0.5 + dd[k][0] * 0.5, y + 0.5 + dd[k][1] * 0.5) <= viewDepth(x + 0.5, y + 0.5));
+  const after = order.filter(k => !before.includes(k));
+  for (const k of before) seg(dd[k][0], dd[k][1]);
+  if (pillar) stonePillar(x + 0.5, y + 0.5, 0.13, 0.13, 13, detail);
+  else {
+    // straight run: centre piece continues the wall
+    if (c[0]) { masonryBox(x + 0.5, y + 0.5, 0.1, T, H, 0, detail); box(x + 0.5, y + 0.5, 0.1, T + 0.03, 1.5, STONE_CAP, H); }
+    else { masonryBox(x + 0.5, y + 0.5, T, 0.1, H, 0, detail); box(x + 0.5, y + 0.5, T + 0.03, 0.1, 1.5, STONE_CAP, H); }
+  }
+  for (const k of after) seg(dd[k][0], dd[k][1]);
+}
+const gateAnim = new Map(); // tile -> 0 closed .. 1 open (visual only)
+let gateAnimActive = false;
+function gateOpenAmount(i) {
+  const target = gateOpen(i) ? 1 : 0;
+  let a = gateAnim.has(i) ? gateAnim.get(i) : target;
+  if (a !== target) { a += (target - a) * 0.16; if (Math.abs(target - a) < 0.015) a = target; else gateAnimActive = true; }
+  gateAnim.set(i, a);
+  return a;
+}
+function lantern(cx, cy, z) {
+  box(cx, cy, 0.035, 0.035, 1.2, '#3a3020', z);
+  box(cx, cy, 0.055, 0.055, 2.6, '#ffd36b', z + 1.2);
+  box(cx, cy, 0.065, 0.065, 0.7, '#c9a13b', z + 3.8);
+  const [gx, gy] = P(cx, cy, z + 2.5);
+  const g = ctx.createRadialGradient(gx, gy, 0.5, gx, gy, 9);
+  g.addColorStop(0, 'rgba(255,220,120,.55)'); g.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, 9, 0, Math.PI * 2); ctx.fill();
+}
+// one wrought-iron gate leaf from hinge H to tip T (grid coords), with vertical pickets, arched top rail and gold finials
+function gateLeaf(hx, hy, tx, ty, detail) {
+  const dx = tx - hx, dy = ty - hy, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const zB = 1.2, zT = 9.2;
+  const P3 = (f, z) => P(hx + dx * f, hy + dy * f, z);
+  // dark iron panel backing (slightly transparent look avoided: thin bars instead)
+  strokeSeg([P3(0, zB), P3(1, zB)], '#15171a', 1.6);
+  strokeSeg([P3(0, zT - 2.2), P3(1, zT - 2.2)], '#15171a', 1.3);
+  const n = Math.max(3, Math.round(len / 0.045));
+  for (let k = 0; k <= n; k++) {
+    const f = k / n;
+    const arch = Math.sin(f * Math.PI) * 2.2; // arched top rail
+    const a = P3(f, zB), b = P3(f, zT + arch);
+    strokeSeg([a, b], k % 2 ? '#1d2024' : '#26292e', 1.1);
+    if (detail && k % 1 === 0) { ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(b[0], b[1] - 1.1, 0.9, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // arched top rail
+  const rail = [];
+  for (let k = 0; k <= 8; k++) { const f = k / 8; rail.push(P3(f, zT + Math.sin(f * Math.PI) * 2.2)); }
+  strokeSeg(rail, '#111316', 1.8);
+  // scroll ornament in the middle
+  if (detail) { const m = P3(0.5, 5.2); ctx.strokeStyle = '#c9a13b'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(m[0], m[1], 2.2, 0, Math.PI * 2); ctx.stroke(); }
+}
+function drawMetalGate(x, y, i, detail) {
+  const ax = gateAxis(x, y);
+  const lv = roadLanes(i);
+  const [cw, aw] = ROAD_W[lv];
+  const nb = (dx, dy) => roadPaveAt(x + dx, y + dy);
+  // driveway apron: along the driveway axis across the whole tile, plus toward any road neighbour
+  const strip = (w, col) => {
+    const a = 0.5 - w, b = 0.5 + w;
+    if (ax === 0) gpoly(x, y, [[0, a], [1, a], [1, b], [0, b]], col);
+    else gpoly(x, y, [[a, 0], [b, 0], [b, 1], [a, 1]], col);
+    if (nb(1, 0) && ax !== 0) gpoly(x, y, [[0.5, a], [1, a], [1, b], [0.5, b]], col);
+    if (nb(-1, 0) && ax !== 0) gpoly(x, y, [[0, a], [0.5, a], [0.5, b], [0, b]], col);
+    if (nb(0, 1) && ax !== 1) gpoly(x, y, [[a, 0.5], [b, 0.5], [b, 1], [a, 1]], col);
+    if (nb(0, -1) && ax !== 1) gpoly(x, y, [[a, 0], [b, 0], [b, 0.5], [a, 0.5]], col);
+  };
+  strip(Math.max(cw, 0.36), '#c9c6bd');
+  strip(Math.max(aw, 0.29), '#5a5f66');
+  if (detail) { // paving joints on the apron edges
+    ctx.strokeStyle = 'rgba(90,86,78,.35)'; ctx.lineWidth = 0.6;
+  }
+  const open = gateOpenAmount(i);
+  // gateposts on the two sides of the driveway
+  const pw = Math.min(0.46, Math.max(cw, 0.36) + 0.075);
+  const posts = ax === 0 ? [[x + 0.5, y + 0.5 - pw], [x + 0.5, y + 0.5 + pw]] : [[x + 0.5 - pw, y + 0.5], [x + 0.5 + pw, y + 0.5]];
+  // wall stubs from the posts to side walls
+  const sideDirs = ax === 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]];
+  sideDirs.forEach(([dx, dy], s) => {
+    if (!inb(x + dx, y + dy) || kind[idx(x + dx, y + dy)] !== K.WALL) return;
+    const [px, py] = posts[s];
+    if (dy !== 0) {
+      const y0 = dy > 0 ? py : y, y1 = dy > 0 ? y + 1 : py;
+      masonryBox((y0 + y1) / 2 * 0 + px, (y0 + y1) / 2, 0.085, (y1 - y0) / 2, 10, 0, detail);
+      box(px, (y0 + y1) / 2, 0.115, (y1 - y0) / 2, 1.5, STONE_CAP, 10);
+    } else {
+      const x0 = dx > 0 ? px : x, x1 = dx > 0 ? x + 1 : px;
+      masonryBox((x0 + x1) / 2, py, (x1 - x0) / 2, 0.085, 10, 0, detail);
+      box((x0 + x1) / 2, py, (x1 - x0) / 2, 0.115, 1.5, STONE_CAP, 10);
+    }
+  });
+  // leaves: closed = across the opening; open = swung inward (toward +axis side) beside the posts
+  const [p0, p1] = posts;
+  const inner = 0.1; // hinge offset from post centre toward the opening
+  const hinge = posts.map(([px, py], s) => ax === 0 ? [px, py + (s ? -inner : inner)] : [px + (s ? -inner : inner), py]);
+  const swingDir = 1; // swing toward +axis
+  const leafLen = ax === 0 ? Math.abs(hinge[1][1] - hinge[0][1]) / 2 : Math.abs(hinge[1][0] - hinge[0][0]) / 2;
+  const tips = hinge.map(([hx, hy], s) => {
+    // closed tip: toward the middle of the opening
+    const cdx = ax === 0 ? 0 : 0, 
+      closed = ax === 0 ? [hx, hy + (s ? -leafLen : leafLen)] : [hx + (s ? -leafLen : leafLen), hy];
+    const opened = ax === 0 ? [hx + swingDir * leafLen, hy] : [hx, hy + swingDir * leafLen];
+    return [closed[0] + (opened[0] - closed[0]) * open, closed[1] + (opened[1] - closed[1]) * open];
+  });
+  const drawPost = (s) => { const [px, py] = posts[s]; stonePillar(px, py, 0.105, 0.105, 16, detail); lantern(px, py, 19.2); };
+  const drawLeaf = (s) => gateLeaf(hinge[s][0], hinge[s][1], tips[s][0], tips[s][1], detail);
+  // painter order by view depth
+  const items = [[viewDepth(posts[0][0], posts[0][1]), () => drawPost(0)], [viewDepth(posts[1][0], posts[1][1]), () => drawPost(1)],
+    [viewDepth((hinge[0][0] + tips[0][0]) / 2, (hinge[0][1] + tips[0][1]) / 2) - 0.01, () => drawLeaf(0)], [viewDepth((hinge[1][0] + tips[1][0]) / 2, (hinge[1][1] + tips[1][1]) / 2) - 0.01, () => drawLeaf(1)]];
+  items.sort((a, b) => a[0] - b[0]).forEach((it) => it[1]());
+}
+function toggleGate(i) {
+  if (kind[i] !== K.GATE) return;
+  vari[i] = vari[i] ^ 2;
+  gateAnimActive = true;
+  save();
+  showInfo(i, true);
+  toast(gateOpen(i) ? "🚪 Gate opened — the Mayor's car may pass." : "🚪 Gate closed — the Mayor's car is blocked.");
+}
+
 function drawDock(x, y, i, detail) {
   const [ldx, ldy] = shoreLandDir(x, y);
   // wooden pilings in water
@@ -1566,6 +1793,8 @@ function drawBuilding(x, y, i, k, lv, v, detail, sz = 1) {
     }
   } else if (k === K.MANSION) {
     drawMansion(x, y, i, detail);
+  } else if (k === K.CITYHALL) {
+    drawCityHall(x, y, i, detail);
   } else if (k === K.CROPS) {
     drawCrops(x, y, i, v, detail);
   } else if (k === K.AIRPORT) {
@@ -2108,6 +2337,95 @@ function drawMansion(x, y, i, detail) {
   }
   tree(x + 0.25, y + 0.3, 0.75, 2); tree(x + 1.75, y + 0.32, 0.8, 4);
 }
+
+function drawCityHall(x, y, i, detail) {
+  // town6: 2x2 City Hall: lawn, hedges, limestone civic hall, columned portico, wide steps, domed clock cupola, flagpole
+  poly([P(x + 0.03, y + 0.03), P(x + 1.97, y + 0.03), P(x + 1.97, y + 1.97), P(x + 0.03, y + 1.97)], '#5fae4c');
+  poly([P(x + 0.08, y + 0.08), P(x + 1.92, y + 0.08), P(x + 1.92, y + 1.92), P(x + 0.08, y + 1.92)], '#6fbf58');
+  // front plaza paving and walk to the steps
+  poly([P(x + 0.55, y + 1.45), P(x + 1.45, y + 1.45), P(x + 1.45, y + 1.95), P(x + 0.55, y + 1.95)], '#d8d1c1');
+  // hedges
+  for (const [hx, hy, hw, hh] of [[0.55, 0.1, 0.42, 0.05], [1.45, 0.1, 0.42, 0.05], [0.1, 0.55, 0.05, 0.4], [1.9, 0.55, 0.05, 0.4], [0.1, 1.35, 0.05, 0.4], [1.9, 1.35, 0.05, 0.4], [0.3, 1.9, 0.18, 0.05], [1.7, 1.9, 0.18, 0.05]]) {
+    box(x + hx, y + hy, hw, hh, 3, '#3b7d34', 0);
+    if (detail) box(x + hx, y + hy, hw * 0.8, hh * 0.8, 0.7, '#4f9a42', 3);
+  }
+  const mx = x + 1.0, my = y + 0.8;
+  // limestone base and body
+  box(mx, my, 0.8, 0.52, 3, '#cfc8b8', 0);
+  box(mx, my, 0.76, 0.48, 22, '#e6dfcf', 3);
+  if (detail) {
+    ctx.strokeStyle = 'rgba(120,110,90,.22)'; ctx.lineWidth = 0.6;
+    for (const [ax, sg] of frontFaces()) for (let z = 6; z < 24; z += 3) {
+      let p1, p2;
+      if (ax === 'y') { const yy = my + sg * 0.485; p1 = P(mx - 0.76, yy, z); p2 = P(mx + 0.76, yy, z); }
+      else { const xx = mx + sg * 0.765; p1 = P(xx, my - 0.48, z); p2 = P(xx, my + 0.48, z); }
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+    }
+    // arched windows on visible faces
+    for (const [ax, sg] of frontFaces()) {
+      for (const u of [-0.56, -0.34, 0.34, 0.56]) for (const z0 of [6, 15]) {
+        let a, b, c, d, top;
+        if (ax === 'y') { const yy = my + sg * 0.49; a = P(mx + u - 0.055, yy, z0); b = P(mx + u + 0.055, yy, z0); c = P(mx + u + 0.055, yy, z0 + 5.2); d = P(mx + u - 0.055, yy, z0 + 5.2); top = P(mx + u, yy, z0 + 6.6); }
+        else { const xx = mx + sg * 0.77; a = P(xx, my + u * 0.6 - 0.05, z0); b = P(xx, my + u * 0.6 + 0.05, z0); c = P(xx, my + u * 0.6 + 0.05, z0 + 5.2); d = P(xx, my + u * 0.6 - 0.05, z0 + 5.2); top = P(xx, my + u * 0.6, z0 + 6.6); }
+        poly([a, b, c, d], '#3f5d78');
+        poly([d, c, top], '#4d6f8c');
+      }
+    }
+  }
+  // cornice and low roof
+  box(mx, my, 0.82, 0.54, 2, '#f3efe6', 25);
+  hippedRoof(mx, my, 0.84, 0.56, 27, 6, '#5d6b78', 0.5);
+  // domed clock tower / cupola
+  box(mx, my - 0.02, 0.2, 0.18, 9, '#ece6d8', 31);
+  if (detail) for (const [ax, sg] of frontFaces()) {
+    const q = ax === 'y' ? P(mx, my - 0.02 + sg * 0.185, 36) : P(mx + sg * 0.205, my - 0.02, 36);
+    ctx.fillStyle = '#fbfaf4'; ctx.beginPath(); ctx.arc(q[0], q[1], 3.1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2b2f33'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + 1.2, q[1] - 1.6); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] - 1.6, q[1] + 0.4); ctx.stroke();
+  }
+  box(mx, my - 0.02, 0.24, 0.22, 1.2, '#f3efe6', 40);
+  // dome
+  {
+    const [dx0, dy0] = P(mx, my - 0.02, 41.2);
+    const rx = 0.2 * HW * 0.95, ry = 0.2 * HH * 1.1;
+    ctx.fillStyle = '#4f8f86'; ctx.beginPath(); ctx.ellipse(dx0, dy0, rx, ry, 0, 0, Math.PI); ctx.lineTo(dx0 - rx, dy0 - 7); ctx.ellipse(dx0, dy0 - 7, rx, ry, 0, Math.PI, 0, true); ctx.fill();
+    ctx.fillStyle = '#69aa9f'; ctx.beginPath(); ctx.ellipse(dx0, dy0 - 7, rx, ry, 0, Math.PI, Math.PI * 2); ctx.ellipse(dx0, dy0 - 7, rx * 0.2, ry, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#5b9d93'; ctx.beginPath(); ctx.moveTo(dx0 - rx, dy0 - 7); ctx.quadraticCurveTo(dx0 - rx * 0.8, dy0 - 15, dx0, dy0 - 16); ctx.quadraticCurveTo(dx0 + rx * 0.8, dy0 - 15, dx0 + rx, dy0 - 7); ctx.quadraticCurveTo(dx0, dy0 - 3.5, dx0 - rx, dy0 - 7); ctx.fill();
+    // gold finial
+    ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(dx0, dy0 - 16); ctx.lineTo(dx0, dy0 - 21); ctx.stroke();
+    ctx.fillStyle = '#f0c94a'; ctx.beginPath(); ctx.arc(dx0, dy0 - 21.5, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  // wide front steps
+  for (let s = 0; s < 4; s++) box(mx, my + 0.56 + 0.26 - s * 0.06, 0.46 + s * 0.04, 0.26 - s * 0.06, 1, s % 2 ? '#e2dccd' : '#ebe6da', s);
+  // portico columns
+  const py = my + 0.66;
+  for (const ox of [-0.36, -0.12, 0.12, 0.36]) { cyl(mx + ox, py, 2.0, 18, '#f8f6f0', 4); box(mx + ox, py, 0.045, 0.045, 1, '#e3ded2', 3); }
+  box(mx, py - 0.05, 0.46, 0.17, 2.4, '#f4f1ea', 22);
+  {
+    const a = P(mx - 0.46, py + 0.12, 24.4), b = P(mx + 0.46, py + 0.12, 24.4), c = P(mx, py + 0.12, 30);
+    poly([a, b, c], '#fbfaf6');
+    const a2 = P(mx - 0.46, py - 0.2, 24.4), c2 = P(mx, py - 0.2, 30);
+    poly([a, a2, c2, c], '#e3ded2');
+    if (detail) { const m = P(mx, py + 0.125, 26.4); ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(m[0], m[1], 1.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // front door (between columns)
+  {
+    const yy = my + 0.49;
+    poly([P(mx - 0.07, yy, 3), P(mx + 0.07, yy, 3), P(mx + 0.07, yy, 12), P(mx - 0.07, yy, 12)], '#4a2f1d');
+    poly([P(mx - 0.07, yy, 12), P(mx + 0.07, yy, 12), P(mx, yy, 14)], '#4a2f1d');
+  }
+  // flagpole out front
+  {
+    const [px, pyy] = P(x + 1.62, y + 1.62, 0);
+    box(x + 1.62, y + 1.62, 0.04, 0.04, 1.2, '#bdb7aa', 0);
+    ctx.strokeStyle = '#e4e4e4'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px, pyy); ctx.lineTo(px, pyy - 32); ctx.stroke();
+    ctx.fillStyle = '#f0c94a'; ctx.beginPath(); ctx.arc(px, pyy - 32.5, 1.2, 0, Math.PI * 2); ctx.fill();
+    const wv = Math.sin(time * 4) * 1.4;
+    poly([[px, pyy - 32], [px + 11, pyy - 29.5 + wv], [px, pyy - 26]], '#b22234');
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(px, pyy - 30); ctx.lineTo(px + 10, pyy - 28 + wv); ctx.stroke();
+  }
+  tree(x + 0.2, y + 1.02, 0.62, 1); tree(x + 1.8, y + 1.0, 0.62, 5);
+}
+
 function drawCrops(x, y, i, v, detail) {
   const type = (v >> 2) % 4; // 0 wheat, 1 corn, 2 sunflowers, 3 dark furrows
   const soils = ['#8a6a3e', '#6f5230', '#7a5a34', '#4e3a26'];
@@ -2321,11 +2639,16 @@ function updateCars(dt) {
       const [dx, dy] = dirs[(Math.random() * dirs.length) | 0];
       cars.push({ x, y, dx, dy, t: Math.random(), sp: 0.7 + Math.random() * 0.8, lane: (Math.random() * 3) | 0, col: CARCOL[(Math.random() * CARCOL.length) | 0], big: Math.random() < 0.08, type: (() => { const q = Math.random(); return q < 0.08 ? 'truck' : q < 0.24 ? 'pickup' : q < 0.42 ? 'suv' : q < 0.54 ? 'van' : 'sedan'; })() });
     }
-  } else if (cars.length > want + 5) cars.length = want;
+  } else if (cars.length > want + 5) {
+    // town6: trim regular traffic only, never the Mayor's car
+    let drop = cars.length - want;
+    for (let q = cars.length - 1; q >= 0 && drop > 0; q--) if (cars[q].type !== 'mayor') { cars.splice(q, 1); drop--; }
+  }
   syncTaxis();
   const sf = G.speed ? [0, 1, 1.6, 2.4][G.speed] : 0;
   for (let c = cars.length - 1; c >= 0; c--) {
     const car = cars[c];
+    if (car.type === 'mayor') continue;
     if (!roadAt(car.x, car.y)) { cars.splice(c, 1); continue; }
     car.t += (dt / 1000) * car.sp * sf * trafficSpeed(idx(car.x, car.y));
     if (!roadAt(car.x + car.dx, car.y + car.dy)) { if (car.t > 0.5) { car.t = 1 - car.t; car.dx = -car.dx; car.dy = -car.dy; } continue; }
@@ -2336,6 +2659,7 @@ function updateCars(dt) {
       else { const straight = opts.find(([dx, dy]) => dx === car.dx && dy === car.dy); const pick = straight && Math.random() < 0.6 ? straight : opts[(Math.random() * opts.length) | 0]; car.dx = pick[0]; car.dy = pick[1]; }
     }
   }
+  updateMayor(dt);
 }
 // congested 2-lane streets slow cars down; widened avenues and boulevards keep traffic moving
 function trafficSpeed(i) {
@@ -2376,6 +2700,7 @@ function roadSurfaceH(gx, gy) {
   return h;
 }
 function drawCar(car) {
+  if (car.type === 'mayor') return drawMayorCar(car);
   const { gx, gy } = carPos(car);
   const dx = car.dx, dy = car.dy, px = -dy, py = dx; // forward and sideways (right) unit vectors
   const type = car.type || (car.big ? 'truck' : 'sedan');
@@ -2465,6 +2790,225 @@ function drawCar(car) {
     bx(-L * 0.02, 0, L * 0.12, Wd * 0.30, 0.4, '#1a1a1a', z0 + bodyH + 6.6);
   }
 }
+
+// ================= town6: the Mayor's car =================
+// mayorDrive[i]: 0 = not drivable by the Mayor, 1 = public road, 2 = estate ground / mansion / open gate
+let mayorDrive = new Uint8Array(N * N);
+let mayorInside = new Uint8Array(N * N); // tiles the Mayor can reach from the mansion without passing a gate
+function mayorHomeK(k) { return k === K.MANSION || k === K.CITYHALL; }
+function mayorHomeTile(j) { const k = kind[j]; return mayorHomeK(k) || (k === K.PART && mayorHomeK(kind[anchorOf(j)])); }
+function mayorRoadKind(k) { return k === K.ROAD || k === K.BRIDGE || k === K.XWALK; }
+function computeMayorMap() {
+  mayorDrive = new Uint8Array(N * N);
+  mayorInside = new Uint8Array(N * N);
+  const mansions = [];
+  for (let i = 0; i < N * N; i++) {
+    const k = kind[i];
+    if (mayorRoadKind(k)) mayorDrive[i] = 1;
+    else if (k === K.GATE && gateOpen(i)) mayorDrive[i] = 2;
+    if (mayorHomeK(k)) mansions.push(i);
+  }
+  if (!mansions.length) return mansions;
+  const passableGround = (j) => ground[j] !== 1 && (kind[j] === K.EMPTY || mayorHomeTile(j));
+  for (const m of mansions) {
+    const foot = buildingTiles(m);
+    const footSet = new Set(foot);
+    // flood over dry open ground (and the mansion itself) starting from the mansion
+    const seen = new Uint8Array(N * N), stack = [...foot], region = [];
+    for (const f of foot) seen[f] = 1;
+    let leak = false;
+    const exits = []; // roads / gates touching the region
+    while (stack.length) {
+      const i = stack.pop(); region.push(i);
+      const x = i % N, y = (i / N) | 0;
+      if (x === 0 || y === 0 || x === N - 1 || y === N - 1) leak = true;
+      for (const [dx, dy] of DIRS4) {
+        if (!inb(x + dx, y + dy)) { leak = true; continue; }
+        const j = idx(x + dx, y + dy);
+        if (seen[j]) continue;
+        if (passableGround(j)) { seen[j] = 1; stack.push(j); }
+        else if (mayorRoadKind(kind[j]) || kind[j] === K.GATE) exits.push(j);
+      }
+    }
+    for (const f of foot) mayorDrive[f] = 2;
+    if (!leak) {
+      for (const i of region) if (kind[i] === K.EMPTY) mayorDrive[i] = 2;
+    } else {
+      // not walled in: the Mayor uses the open ground right around the mansion (within 2 tiles) to reach a road
+      for (const i of region) {
+        if (kind[i] !== K.EMPTY) continue;
+        const x = i % N, y = (i / N) | 0;
+        let near = false;
+        for (const f of foot) { const fx = f % N, fy = (f / N) | 0; if (Math.max(Math.abs(fx - x), Math.abs(fy - y)) <= 2) { near = true; break; } }
+        if (near) mayorDrive[i] = 2;
+      }
+    }
+  }
+  // inside = reachable from a mansion tile without crossing a gate
+  const stack = [...mansions.flatMap(m => buildingTiles(m))];
+  for (const s of stack) mayorInside[s] = 1;
+  while (stack.length) {
+    const i = stack.pop(), x = i % N, y = (i / N) | 0;
+    for (const [dx, dy] of DIRS4) {
+      if (!inb(x + dx, y + dy)) continue;
+      const j = idx(x + dx, y + dy);
+      if (mayorInside[j] || !mayorDrive[j] || kind[j] === K.GATE) continue;
+      mayorInside[j] = 1; stack.push(j);
+    }
+  }
+  return mansions;
+}
+function mayorCanBe(x, y) { return inb(x, y) && mayorDrive[idx(x, y)] !== 0; }
+function mayorBFS(sx, sy) {
+  const dist = new Int32Array(N * N).fill(-1), prev = new Int32Array(N * N).fill(-1);
+  if (!mayorCanBe(sx, sy)) return { dist, prev };
+  const q = [idx(sx, sy)]; dist[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % N, y = (i / N) | 0;
+    for (const [dx, dy] of DIRS4) {
+      if (!mayorCanBe(x + dx, y + dy)) continue;
+      const j = idx(x + dx, y + dy);
+      if (dist[j] >= 0) continue;
+      dist[j] = dist[i] + 1; prev[j] = i; q.push(j);
+    }
+  }
+  return { dist, prev };
+}
+function mayorPathTo(prev, from, to) {
+  const path = [];
+  let cur = to;
+  while (cur !== from && cur >= 0) { path.push(cur); cur = prev[cur]; }
+  return path.reverse();
+}
+const mayorCars = () => cars.filter(c => c.type === 'mayor');
+function syncMayor() {
+  const mansions = computeMayorMap();
+  let roads = 0;
+  if (mansions.length) for (let i = 0; i < N * N; i++) if (mayorRoadKind(kind[i])) { roads = 1; break; }
+  const want = mansions.length && roads ? 1 : 0;
+  const have = mayorCars();
+  if (have.length > want) { cars = cars.filter(c => c.type !== 'mayor' || want); if (!want) return; }
+  if (!want || have.length >= want) {
+    for (const c of mayorCars()) if (!mayorCanBe(c.x, c.y)) {
+      // gate closed under it or town changed: put it back by the mansion
+      const spot = mayorSpawnSpot(mansions);
+      if (spot) { c.x = spot[0]; c.y = spot[1]; c.t = 0; c.path = []; }
+    }
+    return;
+  }
+  const spot = mayorSpawnSpot(mansions);
+  if (!spot) return;
+  cars.push({ x: spot[0], y: spot[1], dx: 1, dy: 0, t: 0, sp: 0.75, lane: 0, col: '#0d0f12', type: 'mayor', path: [], goal: 'town', wait: 0, home: mansions[0] });
+}
+function mayorSpawnSpot(mansions) {
+  for (const m of mansions) {
+    for (const f of buildingTiles(m)) {
+      const x = f % N, y = (f / N) | 0;
+      for (const [dx, dy] of DIRS4) if (inb(x + dx, y + dy) && mayorDrive[idx(x + dx, y + dy)]) return [x + dx, y + dy];
+    }
+    for (const f of buildingTiles(m)) return [f % N, (f / N) | 0];
+  }
+  return null;
+}
+function mayorPlan(c) {
+  const here = idx(c.x, c.y);
+  const { dist, prev } = mayorBFS(c.x, c.y);
+  let best = -1, bd = -1;
+  if (c.goal === 'town') {
+    // farthest reachable public road outside the estate
+    for (let j = 0; j < N * N; j++) if (dist[j] > 2 && mayorRoadKind(kind[j]) && !mayorInside[j] && dist[j] > bd) { bd = dist[j]; best = j; }
+    if (best < 0) for (let j = 0; j < N * N; j++) if (dist[j] > 0 && mayorRoadKind(kind[j]) && dist[j] > bd) { bd = dist[j]; best = j; }
+  } else {
+    // home: a drivable tile right beside the mansion
+    for (let j = 0; j < N * N; j++) {
+      if (dist[j] < 0 || kind[j] === K.GATE) continue;
+      const x = j % N, y = (j / N) | 0;
+      let beside = mayorHomeTile(j);
+      for (const [dx, dy] of DIRS4) if (inb(x + dx, y + dy)) { const q = idx(x + dx, y + dy); if (mayorHomeTile(q)) beside = true; }
+      if (beside && (bd < 0 || dist[j] < bd)) { bd = dist[j]; best = j; }
+    }
+  }
+  if (best >= 0 && best !== here) { c.path = mayorPathTo(prev, here, best); c.waiting = false; return; }
+  if (best === here && c.goal === 'home' && mayorInside[here]) { c.goal = 'town'; c.wait = 2.5; c.path = []; return; }
+  // blocked (closed gate?): wait beside the closed gate on this side
+  let gate = -1, gd = Infinity;
+  for (let j = 0; j < N * N; j++) {
+    if (kind[j] !== K.GATE || gateOpen(j)) continue;
+    const x = j % N, y = (j / N) | 0;
+    for (const [dx, dy] of DIRS4) {
+      if (!inb(x + dx, y + dy)) continue;
+      const q = idx(x + dx, y + dy);
+      if (dist[q] >= 0 && dist[q] < gd) { gd = dist[q]; gate = q; }
+    }
+  }
+  c.waiting = true;
+  c.path = gate >= 0 && gate !== here ? mayorPathTo(prev, here, gate) : [];
+}
+function updateMayor(dt) {
+  syncMayor();
+  const sf = G.speed ? [0, 1, 1.6, 2.4][G.speed] : 0;
+  for (const c of mayorCars()) {
+    if (c.wait > 0) { c.wait -= (dt / 1000) * (sf || 0); continue; }
+    if (!c.path || !c.path.length) {
+      if (c.waiting) { c.replan = (c.replan || 0) + dt; if (c.replan < 700) continue; c.replan = 0; }
+      mayorPlan(c);
+      if (!c.path.length) continue;
+    }
+    const next = c.path[0], nx = next % N, ny = (next / N) | 0;
+    if (Math.abs(nx - c.x) + Math.abs(ny - c.y) !== 1 || !mayorCanBe(nx, ny)) { c.path = []; continue; } // gate closed ahead: replan
+    c.dx = nx - c.x; c.dy = ny - c.y;
+    c.t += (dt / 1000) * c.sp * sf;
+    if (c.t >= 1) {
+      c.t -= 1; c.x = nx; c.y = ny; c.path.shift();
+      if (!c.path.length) {
+        if (c.waiting) { c.dx = -c.dx; c.dy = -c.dy; c.t = 0; continue; } // stops at the closed gate, facing it
+        if (c.goal === 'town') { c.goal = 'home'; c.wait = 1.5; }
+        else { c.goal = 'town'; c.wait = 3; }
+      }
+    }
+  }
+}
+function drawMayorCar(car) {
+  const saved = car.lane; car.lane = 0;
+  const ci = idx(clamp(car.x, 0, N - 1), clamp(car.y, 0, N - 1));
+  const onRoad = mayorRoadKind(kind[ci]) || kind[ci] === K.GATE;
+  const off = onRoad ? 0.11 : 0;
+  const gx = car.x + 0.5 + car.dx * car.t - car.dy * off, gy = car.y + 0.5 + car.dy * car.t + car.dx * off;
+  car.lane = saved;
+  const dx = car.dx, dy = car.dy, px = -dy, py = dx;
+  const L = 0.27, Wd = 0.085, col = '#111317';
+  const at = (f, sd) => [gx + dx * f + px * sd, gy + dy * f + py * sd];
+  const ext = (fl, fw) => [Math.abs(dx) * fl + Math.abs(px) * fw, Math.abs(dy) * fl + Math.abs(py) * fw];
+  const z0 = 1.3, bodyH = 3.2;
+  const hp = (pts, fill) => hpoly(pts.map(([f, sd, h]) => { const [a, b] = at(f, sd); return [a, b, h]; }), fill);
+  const bx = (f, sd, fl, fw, h, c, zz) => { const [a, b] = at(f, sd); const [ex, ey] = ext(fl, fw); box(a, b, ex, ey, h, c, zz); };
+  poly([at(L * 1.1, Wd * 1.35), at(-L * 1.1, Wd * 1.35), at(-L * 1.1, -Wd * 1.35), at(L * 1.1, -Wd * 1.35)].map(([a, b]) => P(a + 0.015, b + 0.02, 0.05)), 'rgba(0,0,0,.3)');
+  for (const f of [L * 0.62, -L * 0.62]) for (const sd of [Wd + 0.004, -Wd - 0.004]) bx(f, sd, 0.04, 0.018, 2.3, '#1b1d20', 0);
+  bx(0, 0, L, Wd, bodyH, col, z0);
+  // silver trim line along the sides and silver bumpers
+  for (const sd of [Wd + 0.002, -Wd - 0.002]) hp([[L * 0.92, sd, z0 + 1.2], [-L * 0.92, sd, z0 + 1.2], [-L * 0.92, sd, z0 + 1.7], [L * 0.92, sd, z0 + 1.7]], '#c9ced6');
+  bx(L + 0.005, 0, 0.012, Wd * 0.95, 0.9, '#c9ced6', z0 + 0.2);
+  bx(-L - 0.005, 0, 0.012, Wd * 0.95, 0.9, '#c9ced6', z0 + 0.2);
+  hp([[L * 0.98, Wd * 0.8, z0 + bodyH + 0.02], [L * 0.5, Wd * 0.8, z0 + bodyH + 0.02], [L * 0.5, -Wd * 0.8, z0 + bodyH + 0.02], [L * 0.98, -Wd * 0.8, z0 + bodyH + 0.02]], '#2c3036');
+  // long cabin with tinted glass and silver roof edge
+  bx(-L * 0.12, 0, L * 0.52, Wd * 0.88, 2.8, '#1a1d22', z0 + bodyH);
+  const glass = '#2f4356';
+  hp([[L * 0.42, Wd * 0.82, z0 + bodyH + 0.05], [L * 0.42, -Wd * 0.82, z0 + bodyH + 0.05], [L * 0.34, -Wd * 0.82, z0 + bodyH + 2.5], [L * 0.34, Wd * 0.82, z0 + bodyH + 2.5]], glass);
+  for (const sd of [Wd * 0.89, -Wd * 0.89]) hp([[L * 0.32, sd, z0 + bodyH + 0.3], [-L * 0.6, sd, z0 + bodyH + 0.3], [-L * 0.6, sd, z0 + bodyH + 2.4], [L * 0.28, sd, z0 + bodyH + 2.4]], glass);
+  bx(-L * 0.14, 0, L * 0.46, Wd * 0.8, 0.45, '#3a3f46', z0 + bodyH + 2.8);
+  for (const sd of [Wd * 0.8, -Wd * 0.8]) hp([[L * 0.32, sd, z0 + bodyH + 2.8], [-L * 0.6, sd, z0 + bodyH + 2.8], [-L * 0.6, sd, z0 + bodyH + 3.25], [L * 0.32, sd, z0 + bodyH + 3.25]], '#d5dae0');
+  for (const sd of [Wd * 0.62, -Wd * 0.62]) { let [lx, ly] = at(L + 0.004, sd); carDot(lx, ly, z0 + 2, 1.3, '#fff8c8'); [lx, ly] = at(-L - 0.004, sd); carDot(lx, ly, z0 + 2, 1.1, '#d81f1f'); }
+  // little hood flags
+  for (const sd of [Wd * 0.55, -Wd * 0.55]) {
+    const [fx, fy] = at(L * 0.86, sd);
+    const a = P(fx, fy, z0 + bodyH), b = P(fx, fy, z0 + bodyH + 4.2);
+    strokeSeg([a, b], '#d8dde3', 0.8);
+    const c1 = P(fx, fy, z0 + bodyH + 4.2), c2 = P(fx - dy * 0.0, fy, z0 + bodyH + 2.8);
+    const tipx = P(fx + dx * 0.06 - dy * 0.02, fy + dy * 0.06 + dx * 0.02, z0 + bodyH + 3.5);
+    poly([c1, tipx, [c1[0], c1[1] + 2.2]], sd > 0 ? '#1f4fa3' : '#c9a13b');
+  }
+}
+
 const BOATCOL = ['#ffffff', '#e63946', '#1d6fa5', '#f4a261', '#2a9d8f', '#f1faee'];
 function waterNavAt(x, y) {
   if (!inb(x, y) || ground[idx(x, y)] !== 1) return false;
@@ -2646,10 +3190,12 @@ function draw(dt) {
       else if (k === K.RAMP) drawRamp(x, y, i, detail);
       else if (k === K.PARK) drawPark(x, y, i, detail);
       else if (k === K.PATH) drawPath(x, y, i, detail);
+      else if (k === K.WALL) drawStoneWall(x, y, i, detail);
+      else if (k === K.GATE) drawMetalGate(x, y, i, detail);
       const ws = walkMap.get(i); if (ws && mid) for (const wk of ws) drawWalker(wk);
       const cs = carMap.get(i); if (cs) for (const c of cs) drawCar(c);
       if (k === K.EMPTY && trees[i]) treesOn(x, y, trees[i], i);
-      else if (k !== K.EMPTY && k !== K.ROAD && k !== K.XWALK && k !== K.BRIDGE && k !== K.DOCK && k !== K.RAMP && k !== K.PARK && k !== K.PATH) {
+      else if (k !== K.EMPTY && k !== K.ROAD && k !== K.XWALK && k !== K.BRIDGE && k !== K.DOCK && k !== K.RAMP && k !== K.PARK && k !== K.PATH && k !== K.WALL && k !== K.GATE) {
         const a = anchorOf(i), ak = kind[a], dmz = tileDims(a), sz = Math.max(dmz.w, dmz.h);
         const ax = a % N, ay = (a / N) | 0;
         if (i === frontTileOf(ax, ay, dmz)) {
@@ -2719,6 +3265,8 @@ function drawMini() {
     else if (k === K.I || k === K.WAREHOUSE || k === K.FACTORY) c = (k === K.I && !level[a]) ? '#f3dd8e' : '#e0ac10';
     else if (k === K.PARK || k === K.PICNIC) c = '#5cd35c';
     else if (k === K.HILL) c = '#6aa84f';
+    else if (k === K.WALL) c = '#b8b0a0';
+    else if (k === K.GATE) c = '#3a3d42';
     else if (k === K.MOUNTAIN) c = '#8d8a84'; else if (k > K.PARK) c = '#e6e6e6';
     mctx.fillStyle = c;
     const [mvx, mvy] = rotPt(x + 0.5, y + 0.5);
@@ -2835,6 +3383,7 @@ function moveCheck(from, x, y) {
     if (kind[j0] !== K.EMPTY && !oldSet.has(j0)) return { ok: false, why: 'That tile has ' + KNAME[kind[anchorOf(j0)]].toLowerCase() + ' on it.' };
     return { ok: true };
   }
+  if (fk === K.GATE && kind[j0] === K.ROAD && ground[j0] !== 1) return { ok: true }; // a gate may be moved onto a street
   if (fk === K.XWALK && ground[j0] === 1) return { ok: false, why: 'Crosswalks stay on dry land.' };
   if (fk === K.BRIDGE) {
     if (ground[j0] !== 1) return { ok: false, why: 'Bridges must go on water tiles.' };
@@ -2884,7 +3433,8 @@ function moveTap(t) {
     const fk = kind[from], flv = level[from], fvar = vari[from];
     clearBuildingAt(from);
     const destKind = (fk === K.ROAD && ground[i] === 1) ? K.BRIDGE : fk;
-    placeFootprint(t.x, t.y, destKind, flv, fvar, sz);
+    const dlv = (fk === K.GATE && kind[i] === K.ROAD) ? roadLanes(i) : flv;
+    placeFootprint(t.x, t.y, destKind, dlv, fvar, sz);
   } else {
     trees[i] = trees[from]; trees[from] = 0;
   }
@@ -3064,6 +3614,13 @@ function showInfo(i, quiet) {
     h += `<div>Rolling hills · scenic land-value boost nearby · no upkeep · no power · zero pollution · bulldoze flattens them back to grass</div>`;
   } else if (k === K.MOUNTAIN) {
     h += `<div>Rocky mountain · neighboring peaks form a range · scenic land-value boost nearby · no upkeep · no power · zero pollution · bulldoze flattens it back to grass</div>`;
+  } else if (k === K.WALL) {
+    h += `<div>Dressed-stone wall · joins neighboring walls and metal gates · blocks cars and people · small scenic boost nearby · no upkeep · no power · zero pollution</div>`;
+  } else if (k === K.GATE) {
+    const op = gateOpen(i);
+    h += `<div id="gateStatus" style="font-weight:700;color:${op ? '#2f7d4f' : '#b02a2a'}">${op ? "Open — Mayor's car only" : "Closed — Mayor's car blocked"}</div>`;
+    h += `<div>Metal entrance gate · regular cars, trucks and taxis never drive through · the Mayor's car may pass only while it is open · no upkeep · no power</div>`;
+    h += `<button class="zoomin gatebtn" id="gateBtn" onclick="toggleGate(${i})">${op ? 'Close gate' : 'Open gate'}</button>`;
   } else if (k === K.PICNIC) {
     h += `<div>Picnic park · raises nearby land value · zero pollution · no power · upkeep $4/month</div>`;
   } else if (k === K.EV) {
@@ -3088,6 +3645,7 @@ function showInfo(i, quiet) {
     if (k === K.BRIDGE || ground[i]) h += `<div>Bridge · cars cross on top, boats pass underneath · upkeep $0.40/month</div>`;
     else h += roadInfoHtml(i);
   } else if (k === K.XWALK) { h += `<div>Crosswalk · a drivable street with a pedestrian crossing · cars drive through, people walk across</div>`; h += roadInfoHtml(i); }
+  else if (k === K.CITYHALL) h += `<div>2×2 civic centerpiece · strong civic land-value boost nearby (within 6 tiles) · civic pride</div><div>Uses 4 power · upkeep $25/month · zero pollution</div>`;
   else if (k === K.MANSION) h += `<div>Stately landmark · strongly raises land value nearby (within 10 tiles) · civic pride</div><div>Uses 2 power · upkeep $25/month</div>`;
   else if (k === K.CROPS) {
     let nearFarm = false;
