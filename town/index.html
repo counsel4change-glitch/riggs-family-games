@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hometown Builder</title>
-<meta name="build" content="2026-12-25-town6">
+<meta name="build" content="2026-12-31-town7">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <style>
@@ -36,6 +36,10 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
 .rci .m i{position:absolute;left:0;right:0;display:block;border-radius:2px}
 .grp{display:flex;gap:3px;align-items:center}
 .spacer{flex:1}
+#fly{position:fixed;z-index:6;display:none;gap:4px;padding:6px;background:#fffaf0f5;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #0004}
+#fly.open{display:flex;flex-direction:column;left:104px;top:64px;width:92px;max-height:calc(100vh - 80px);overflow-y:auto}
+#fly .flyhd{font-size:11px;font-weight:700;text-align:center;color:var(--muted);padding:2px 0}
+.tool.grp{background:#f3f7ff}
 #tools{position:fixed;left:8px;top:64px;bottom:8px;width:88px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;z-index:4;padding:4px;background:#fffaf0e8;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 16px #0003}
 .tool{position:relative;display:flex;flex-direction:column;align-items:center;padding:5px 2px;border-radius:9px;font-size:11px;line-height:1.15;border:2px solid transparent;background:#fff;flex:0 0 auto}
 .tool .ic{font-size:21px;line-height:1.1}
@@ -72,6 +76,8 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
   .bar{gap:6px;padding:4px 6px;font-size:13px}
   .tn{max-width:110px;font-size:14px}
   #tools{top:auto;bottom:6px;left:6px;right:6px;width:auto;height:76px;flex-direction:row;overflow-x:auto;overflow-y:hidden}
+  #fly.open{flex-direction:row;left:6px;right:6px;top:auto;bottom:88px;width:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
+  #fly .flyhd{display:none}
   .tool{min-width:68px;flex:0 0 auto}
   #side{bottom:90px;right:6px}
   #mini{width:150px;height:84px}
@@ -116,6 +122,7 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
 </div>
 
 <div id="tools"></div>
+<div id="fly" role="menu" aria-label="More building choices"></div>
 
 <div id="side">
   <div id="zoomer">
@@ -148,58 +155,102 @@ button.on{background:#2f7d4f;color:#fff;border-color:#1f5a37}
 const N = 64, HW = 32, HH = 16;
 const K = {
   EMPTY: 0, ROAD: 1, R: 2, C: 3, I: 4, PARK: 5, POWER: 6, WIND: 7, POLICE: 8, FIRE: 9, SCHOOL: 10, STADIUM: 11,
-  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22, XWALK: 23, MANSION: 24, CROPS: 25, AIRPORT: 26, TAXI: 27, GAS: 28, EV: 29, WATERPARK: 30, PICNIC: 31, HILL: 32, MOUNTAIN: 33, WALL: 34, GATE: 35, CITYHALL: 36
+  PART: 12, BRIDGE: 13, DOCK: 14, RAMP: 15, OFFICE: 16, MALL: 17, FARM: 18, WAREHOUSE: 19, FACTORY: 20, DEALER: 21, PATH: 22, XWALK: 23, MANSION: 24, CROPS: 25, AIRPORT: 26, TAXI: 27, GAS: 28, EV: 29, WATERPARK: 30, PICNIC: 31, HILL: 32, MOUNTAIN: 33, WALL: 34, GATE: 35, CITYHALL: 36,
+  GROCERY: 37, DINER: 38, COFFEE: 39, BANK: 40, HOTEL: 41, THEATER: 42, HARDWARE: 43, FASTFOOD: 44,
+  LUMBER: 45, BREWERY: 46, AUTOPLANT: 47, RECYCLE: 48, DISTRIB: 49, GRAIN: 50, STEEL: 51, DATA: 52,
+  COTTAGE: 53, RANCH: 54, TWOSTORY: 55, TOWNHOUSE: 56, APARTMENT: 57, MOBILE: 58, APTCOMPLEX: 59, LUXURY: 60,
+  POOL: 61, NUCLEAR: 62, PORT: 63, PIZZA: 64, MEXICAN: 65, STEAK: 66, FAMILYREST: 67
 };
 const KNAME = [
   'Open land', 'Road', 'Homes', 'Shops', 'Industry', 'Park', 'Power plant', 'Wind turbine',
   'Police station', 'Fire station', 'School', 'Stadium',
-  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path', 'Crosswalk', "Mayor's Mansion", 'Crops', 'Airport', 'Taxi company', 'Gas station & mart', 'EV charging station', 'Waterpark', 'Picnic park', 'Hills', 'Mountain', 'Stone wall', 'Metal entrance gate', 'City hall'
+  'Part', 'Bridge', 'Boat dock', 'Boat ramp', 'Offices', 'Shopping mall', 'Farm', 'Warehouse', 'Heavy factory', 'Car dealership', 'Walking path', 'Crosswalk', "Mayor's Mansion", 'Crops', 'Airport', 'Taxi company', 'Gas station & mart', 'EV charging station', 'Waterpark', 'Picnic park', 'Hills', 'Mountain', 'Stone wall', 'Metal entrance gate', 'City hall',
+  'Grocery store', 'Diner', 'Coffee shop', 'Bank', 'Hotel', 'Movie theater', 'Hardware store', 'Fast food drive-thru',
+  'Lumber mill', 'Brewery', 'Auto plant', 'Recycling center', 'Distribution center', 'Grain elevator', 'Steel mill', 'Data center',
+  'Cottage', 'Ranch house', 'Two-story home', 'Townhouses', 'Apartment building', 'Mobile home park', 'Apartment complex', 'Luxury tower',
+  'Backyard pool', 'Nuclear power plant', 'Shipping port', 'Pizza place', 'Mexican restaurant', 'Steakhouse', 'Family restaurant'
 ];
 const SIZE = { [K.POWER]: 2, [K.STADIUM]: 2, [K.MALL]: 2, [K.FACTORY]: 2, [K.DEALER]: 2 };
 // town5: rectangular footprints [w, h] (w along +x, h along +y)
-const DIMS = { [K.POWER]: [2, 2], [K.STADIUM]: [2, 2], [K.MALL]: [2, 2], [K.FACTORY]: [2, 2], [K.DEALER]: [2, 2], [K.MANSION]: [2, 2], [K.CITYHALL]: [2, 2], [K.AIRPORT]: [2, 8], [K.TAXI]: [2, 1], [K.GAS]: [2, 2], [K.WATERPARK]: [2, 2] };
+const DIMS = { [K.POWER]: [2, 2], [K.STADIUM]: [2, 2], [K.MALL]: [2, 2], [K.FACTORY]: [2, 2], [K.DEALER]: [2, 2], [K.MANSION]: [2, 2], [K.CITYHALL]: [2, 2], [K.AIRPORT]: [2, 8], [K.TAXI]: [2, 1], [K.GAS]: [2, 2], [K.WATERPARK]: [2, 2],
+  [K.GROCERY]: [2, 1], [K.BANK]: [2, 1], [K.FASTFOOD]: [2, 1], [K.LUMBER]: [2, 1], [K.BREWERY]: [2, 1], [K.TOWNHOUSE]: [2, 1],
+  [K.HOTEL]: [2, 2], [K.THEATER]: [2, 2], [K.AUTOPLANT]: [2, 2], [K.RECYCLE]: [2, 2], [K.DISTRIB]: [2, 2], [K.STEEL]: [2, 2], [K.DATA]: [2, 2], [K.MOBILE]: [2, 2], [K.APTCOMPLEX]: [2, 2], [K.LUXURY]: [2, 2], [K.NUCLEAR]: [2, 2], [K.PORT]: [3, 2], [K.STEAK]: [2, 1], [K.FAMILYREST]: [2, 1] };
 const TOOLS = [
   { id: 'inspect', icon: '🔍', name: 'Look', key: 'q', tip: 'Tap a tile to see what is going on. Drag to move around.' },
   { id: 'pan', icon: '✋', name: 'Move', key: 'h', tip: 'Tap a road, building, zone, park or trees to pick it up, then tap an open tile to put it down. Drag to look around.' },
-  { id: 'road', icon: '🛣️', name: 'Road', cost: 10, mode: 'line', key: 'r', tip: 'Drag to lay road. Roads over water become bridges ($50).' },
+  { id: 'road', icon: '🛣️', name: 'Road', cost: 12, mode: 'line', key: 'r', tip: 'Drag to lay road. Roads over water become bridges ($60).' },
   { id: 'widen', icon: '🛣️', name: 'Widen', mode: 'line', tip: 'Drag along a street (or tap one tile) to widen it: 2-lane Street → 4-lane Avenue ($20) → 6-lane Boulevard ($35). Wider streets carry more traffic.' },
-  { id: 'bridge', icon: '🌉', name: 'Bridge', cost: 50, mode: 'line', kind: K.BRIDGE, key: 'b', tip: 'Drag across water to build a bridge. Cars drive across; boats cruise underneath.' },
-  { id: 'dock', icon: '⛵', name: 'Boat dock', cost: 350, mode: 'one', kind: K.DOCK, tip: 'Place on water next to land. Raises land value and launches sailboats & cruisers.' },
-  { id: 'ramp', icon: '🚤', name: 'Boat ramp', cost: 250, mode: 'one', kind: K.RAMP, tip: 'Place on water next to land. Launches motorboats & fishing boats onto the water.' },
-  { id: 'path', icon: '🚶', name: 'Path', cost: 5, mode: 'line', kind: K.PATH, tip: 'Drag to lay a walking path through neighborhoods, parks and along the river. Raises land value a little. Paths run straight in one direction with no branch-offs. Drag a path across a street (or a road across a path) to make a crosswalk. People stroll on it; cars do not.' },
-  { id: 'wall', icon: '🧱', name: 'Stone wall', cost: 15, mode: 'rect', kind: K.WALL, tip: 'Drag to build dressed-stone walls on open land. Walls join neighboring stone walls and metal gates, with stone pillars at corners and ends. Blocks cars and people. $15 a tile, no upkeep, no power, small scenic boost nearby.' },
-  { id: 'gate', icon: '🚪', name: 'Metal gate', cost: 120, mode: 'one', kind: K.GATE, tip: "Metal entrance gate with stone gateposts. Place it on open land or right on a street. Use 🔍 Look and tap the gate to open or close it. Only the Mayor's car may drive through, and only while it is open. Regular traffic never uses it." },
-  { id: 'res', icon: '🏠', name: 'Homes', cost: 25, mode: 'rect', kind: K.R, key: '1', tip: 'Drag a box to zone for homes. People move in when there is a road and power.' },
-  { id: 'com', icon: '🏪', name: 'Shops', cost: 25, mode: 'rect', kind: K.C, key: '2', tip: 'Drag a box to zone for corner shops and boutiques.' },
-  { id: 'office', icon: '🏢', name: 'Offices', cost: 200, mode: 'rect', kind: K.OFFICE, key: '4', tip: 'Modern office building. More commercial jobs and higher taxes; grows taller with high land value.' },
-  { id: 'mall', icon: '🛍️', name: 'Mall', cost: 2500, mode: 'one', kind: K.MALL, size: 2, tip: '2×2 Shopping mall. Lots of commercial jobs (140), strong tax income, and boosts nearby land value.' },
-  { id: 'dealer', icon: '🚗', name: 'Car dealer', cost: 1400, mode: 'one', kind: K.DEALER, size: 2, tip: '2×2 Car dealership. Glass showroom and a sales lot full of cars. 85 shop jobs, 4 power, no pollution.' },
-  { id: 'taxi', icon: '🚕', name: 'Taxi co.', cost: 900, mode: 'one', kind: K.TAXI, w: 2, h: 1, tip: '2×1 Taxi Company. Dispatch office and a taxi stand. 40 shop jobs, 2 power, no upkeep, no pollution, and a gentle boost to shops. Yellow taxis join the street traffic.' },
-  { id: 'gas', icon: '⛽', name: 'Gas & mart', cost: 1100, mode: 'one', kind: K.GAS, size: 2, tip: '2×2 Gas station and convenience store. Fuel canopy, pumps and a lit mart. 55 shop jobs, 3 power, no upkeep, a little local pollution.' },
-  { id: 'ev', icon: '🔌', name: 'EV charge', cost: 450, mode: 'one', kind: K.EV, tip: 'Electric car charging station. 8 shop jobs, 4 power, no upkeep, zero pollution, and a gentle nearby land-value boost.' },
-  { id: 'ind', icon: '🏭', name: 'Industry', cost: 25, mode: 'rect', kind: K.I, key: '3', tip: 'Drag a box to zone for workshops and light industry.' },
-  { id: 'farm', icon: '🌾', name: 'Farm', cost: 80, mode: 'rect', kind: K.FARM, key: '5', tip: 'Clean rural farm. Steady industrial jobs (16) and ZERO pollution.' },
-  { id: 'crops', icon: '🌽', name: 'Crops', cost: 15, mode: 'rect', kind: K.CROPS, tip: 'Cheap, clean farm fields ($15). 4 farm jobs each, zero pollution, no upkeep, and a little scenic charm. Fields next to a Farm grow extra crops (+2 jobs).' },
-  { id: 'warehouse', icon: '📦', name: 'Warehouse', cost: 250, mode: 'rect', kind: K.WAREHOUSE, key: '6', tip: 'Logistics hub. Solid industrial jobs (45) with low pollution.' },
-  { id: 'factory', icon: '🏗️', name: 'Factory', cost: 2200, mode: 'one', kind: K.FACTORY, size: 2, tip: '2×2 Heavy factory. Big industrial jobs (160) and tax revenue, but high pollution — place away from homes.' },
-  { id: 'wind', icon: '🌬️', name: 'Wind', cost: 400, mode: 'one', kind: K.WIND, key: 'w', tip: 'Powers the whole town from anywhere (+25 power). Clean, no pollution.' },
-  { id: 'power', icon: '⚡', name: 'Power plant', cost: 3000, mode: 'one', kind: K.POWER, key: 'e', size: 2, tip: '2×2 Power plant. Powers the whole town from anywhere (+150 power), but pollutes nearby.' },
-  { id: 'park', icon: '🌳', name: 'Park', cost: 80, mode: 'rect', kind: K.PARK, key: 'p', tip: 'Parks raise land value so homes and shops grow bigger.' },
-  { id: 'picnic', icon: '🧺', name: 'Picnic park', cost: 75, mode: 'one', kind: K.PICNIC, tip: 'Picnic park with a timber shelter, checkered picnic tables, a grill, shade trees and flowers. Raises nearby land value. $4/month, no power, zero pollution.' },
-  { id: 'waterpark', icon: '🌊', name: 'Waterpark', cost: 3200, mode: 'one', kind: K.WATERPARK, size: 2, tip: '2×2 Waterpark with pools, twisting slides, umbrellas and a ticket booth. 35 leisure jobs, 4 power, $45/month, zero pollution, and a strong nearby land-value boost.' },
+  { id: 'bridge', icon: '🌉', name: 'Bridge', cost: 60, mode: 'line', kind: K.BRIDGE, key: 'b', tip: 'Drag across water to build a bridge. Cars drive across; boats cruise underneath.' },
+  { id: 'dock', icon: '⛵', name: 'Boat dock', cost: 550, mode: 'one', kind: K.DOCK, tip: 'Place on water next to land. Raises land value and launches sailboats & cruisers.' },
+  { id: 'ramp', icon: '🚤', name: 'Boat ramp', cost: 400, mode: 'one', kind: K.RAMP, tip: 'Place on water next to land. Launches motorboats & fishing boats onto the water.' },
+  { id: 'path', icon: '🚶', name: 'Path', cost: 6, mode: 'line', kind: K.PATH, tip: 'Drag to lay a walking path through neighborhoods, parks and along the river. Raises land value a little. Paths run straight in one direction with no branch-offs. Drag a path across a street (or a road across a path) to make a crosswalk. People stroll on it; cars do not.' },
+  { id: 'wall', icon: '🧱', name: 'Stone wall', cost: 20, mode: 'rect', kind: K.WALL, tip: 'Drag to build dressed-stone walls on open land. Walls join neighboring stone walls and metal gates, with stone pillars at corners and ends. Blocks cars and people. $20 a tile, no upkeep, no power, small scenic boost nearby.' },
+  { id: 'gate', icon: '🚪', name: 'Metal gate', cost: 180, mode: 'one', kind: K.GATE, tip: "Metal entrance gate with stone gateposts. Place it on open land or right on a street. Use 🔍 Look and tap the gate to open or close it. Only the Mayor's car may drive through, and only while it is open. Regular traffic never uses it." },
+  { id: 'grp-homes', icon: '🏘️', name: 'More homes', group: 'homes', tip: 'Cottages, ranch houses, townhouses, apartments, mobile homes and luxury towers.' },
+  { id: 'cottage', icon: '🏡', name: 'Cottage', cost: 150, mode: 'one', kind: K.COTTAGE, grp: 'homes', tip: '1×1 starter cottage with a picket fence and flower bed. Houses 8 people. 1 power.' },
+  { id: 'ranch', icon: '🏠', name: 'Ranch house', cost: 260, mode: 'one', kind: K.RANCH, grp: 'homes', tip: '1×1 single-story ranch house with an attached garage. Houses 16 people. 1 power.' },
+  { id: 'twostory', icon: '🏘️', name: 'Two-story', cost: 420, mode: 'one', kind: K.TWOSTORY, grp: 'homes', tip: '1×1 two-story family home with a porch. Houses 28 people. 2 power.' },
+  { id: 'townhouse', icon: '🏘️', name: 'Townhouses', cost: 800, mode: 'one', kind: K.TOWNHOUSE, w: 2, h: 1, grp: 'homes', tip: '2×1 row of townhouses. Houses 55 people. 3 power.' },
+  { id: 'apartment', icon: '🏢', name: 'Apartments', cost: 1600, mode: 'one', kind: K.APARTMENT, grp: 'homes', tip: '1×1 mid-rise apartment building. Houses 100 people. 3 power. Does best where land value is good.' },
+  { id: 'mobile', icon: '🚐', name: 'Mobile homes', cost: 1000, mode: 'one', kind: K.MOBILE, w: 2, h: 2, grp: 'homes', tip: '2×2 mobile home park. Houses 40 people. 2 power. Cheap housing that does not mind lower land value.' },
+  { id: 'aptcomplex', icon: '🏬', name: 'Apt. complex', cost: 3600, mode: 'one', kind: K.APTCOMPLEX, w: 2, h: 2, grp: 'homes', tip: '2×2 garden apartment complex with a courtyard pool. Houses 240 people. 5 power. Needs land value 40+.' },
+  { id: 'luxury', icon: '🏙️', name: 'Luxury tower', cost: 7500, mode: 'one', kind: K.LUXURY, w: 2, h: 2, grp: 'homes', tip: '2×2 luxury glass high-rise with a rooftop pool. Houses 200 people. 6 power. Needs land value 46+, and houses more when land value is high.' },
+  { id: 'res', icon: '🏠', name: 'Homes', cost: 50, mode: 'rect', kind: K.R, key: '1', tip: 'Drag a box to zone for homes. People move in when there is a road and power.' },
+  { id: 'com', icon: '🏪', name: 'Shops', cost: 50, mode: 'rect', kind: K.C, key: '2', tip: 'Drag a box to zone for corner shops and boutiques.' },
+  { id: 'office', icon: '🏢', name: 'Offices', cost: 400, mode: 'rect', kind: K.OFFICE, key: '4', tip: 'Modern office building. More commercial jobs and higher taxes; grows taller with high land value.' },
+  { id: 'mall', icon: '🛍️', name: 'Mall', cost: 5000, mode: 'one', kind: K.MALL, size: 2, tip: '2×2 Shopping mall. Lots of commercial jobs (140), strong tax income, and boosts nearby land value.' },
+  { id: 'dealer', icon: '🚗', name: 'Car dealer', cost: 2800, mode: 'one', kind: K.DEALER, size: 2, tip: '2×2 Car dealership. Glass showroom and a sales lot full of cars. 85 shop jobs, 4 power, no pollution.' },
+  { id: 'taxi', icon: '🚕', name: 'Taxi co.', cost: 1600, mode: 'one', kind: K.TAXI, w: 2, h: 1, tip: '2×1 Taxi Company. Dispatch office and a taxi stand. 40 shop jobs, 2 power, no upkeep, no pollution, and a gentle boost to shops. Yellow taxis join the street traffic.' },
+  { id: 'gas', icon: '⛽', name: 'Gas & mart', cost: 2000, mode: 'one', kind: K.GAS, size: 2, tip: '2×2 Gas station and convenience store. Fuel canopy, pumps and a lit mart. 55 shop jobs, 3 power, no upkeep, a little local pollution.' },
+  { id: 'ev', icon: '🔌', name: 'EV charge', cost: 800, mode: 'one', kind: K.EV, tip: 'Electric car charging station. 8 shop jobs, 4 power, no upkeep, zero pollution, and a gentle nearby land-value boost.' },
+  { id: 'grp-shops', icon: '🏬', name: 'More shops', group: 'shops', tip: 'Grocery, diner, coffee shop, bank, hotel, cinema, hardware store and fast food.' },
+  { id: 'grocery', icon: '🛒', name: 'Grocery', cost: 1400, mode: 'one', kind: K.GROCERY, w: 2, h: 1, grp: 'shops', tip: '2×1 grocery store. 28 shop jobs, 2 power, no pollution.' },
+  { id: 'diner', icon: '🍽️', name: 'Diner', cost: 700, mode: 'one', kind: K.DINER, grp: 'shops', tip: '1×1 roadside diner. 16 shop jobs, 1 power, no pollution.' },
+  { id: 'coffee', icon: '☕', name: 'Coffee/bakery', cost: 550, mode: 'one', kind: K.COFFEE, grp: 'shops', tip: '1×1 coffee shop and bakery with a patio. 10 shop jobs, 1 power, gently raises nearby land value.' },
+  { id: 'bank', icon: '🏦', name: 'Bank', cost: 1800, mode: 'one', kind: K.BANK, w: 2, h: 1, grp: 'shops', tip: '2×1 bank with columns. 32 shop jobs, 2 power, raises nearby land value.' },
+  { id: 'hotel', icon: '🏨', name: 'Hotel', cost: 4200, mode: 'one', kind: K.HOTEL, w: 2, h: 2, grp: 'shops', tip: '2×2 hotel tower. 70 shop jobs, 5 power, raises nearby land value.' },
+  { id: 'theater', icon: '🎬', name: 'Cinema', cost: 3800, mode: 'one', kind: K.THEATER, w: 2, h: 2, grp: 'shops', tip: '2×2 movie theater with a lit marquee. 45 shop jobs, 4 power, raises nearby land value.' },
+  { id: 'hardware', icon: '🔨', name: 'Hardware', cost: 900, mode: 'one', kind: K.HARDWARE, grp: 'shops', tip: '1×1 hardware store. 18 shop jobs, 1 power.' },
+  { id: 'fastfood', icon: '🍔', name: 'Fast food', cost: 1200, mode: 'one', kind: K.FASTFOOD, w: 2, h: 1, grp: 'shops', tip: '2×1 fast food drive-thru. 22 shop jobs, 2 power.' },
+  { id: 'pizza', icon: '🍕', name: 'Pizza', cost: 650, mode: 'one', kind: K.PIZZA, grp: 'shops', tip: '1×1 pizza place with a checkered awning and a big pizza sign. 14 shop jobs, 1 power, small nearby land-value boost.' },
+  { id: 'mexican', icon: '🌮', name: 'Mexican', cost: 750, mode: 'one', kind: K.MEXICAN, grp: 'shops', tip: '1×1 Mexican restaurant with a tiled roof, colorful walls and a patio. 16 shop jobs, 1 power, small nearby land-value boost.' },
+  { id: 'steak', icon: '🥩', name: 'Steakhouse', cost: 1500, mode: 'one', kind: K.STEAK, w: 2, h: 1, grp: 'shops', tip: '2×1 steakhouse with a stone front and a glowing sign. 26 shop jobs, 2 power, nearby land-value boost.' },
+  { id: 'familyrest', icon: '🍴', name: 'Family rest.', cost: 1700, mode: 'one', kind: K.FAMILYREST, w: 2, h: 1, grp: 'shops', tip: '2×1 family restaurant with its own parking lot. 30 shop jobs, 2 power, nearby land-value boost.' },
+  { id: 'ind', icon: '🏭', name: 'Industry', cost: 50, mode: 'rect', kind: K.I, key: '3', tip: 'Drag a box to zone for workshops and light industry.' },
+  { id: 'farm', icon: '🌾', name: 'Farm', cost: 150, mode: 'rect', kind: K.FARM, key: '5', tip: 'Clean rural farm. Steady industrial jobs (16) and ZERO pollution.' },
+  { id: 'crops', icon: '🌽', name: 'Crops', cost: 20, mode: 'rect', kind: K.CROPS, tip: 'Cheap, clean farm fields ($20). 4 farm jobs each, zero pollution, no upkeep, and a little scenic charm. Fields next to a Farm grow extra crops (+2 jobs).' },
+  { id: 'warehouse', icon: '📦', name: 'Warehouse', cost: 450, mode: 'rect', kind: K.WAREHOUSE, key: '6', tip: 'Logistics hub. Solid industrial jobs (45) with low pollution.' },
+  { id: 'factory', icon: '🏗️', name: 'Factory', cost: 4500, mode: 'one', kind: K.FACTORY, size: 2, tip: '2×2 Heavy factory. Big industrial jobs (160) and tax revenue, but high pollution — place away from homes.' },
+  { id: 'grp-ind', icon: '🏭', name: 'More industry', group: 'ind', tip: 'Lumber mill, brewery, auto plant, recycling, distribution, grain elevator, steel mill, data center and shipping port.' },
+  { id: 'lumber', icon: '🪵', name: 'Lumber mill', cost: 1600, mode: 'one', kind: K.LUMBER, w: 2, h: 1, grp: 'ind', tip: '2×1 lumber mill with log stacks. 40 industrial jobs, 3 power, some pollution.' },
+  { id: 'brewery', icon: '🍺', name: 'Brewery', cost: 1800, mode: 'one', kind: K.BREWERY, w: 2, h: 1, grp: 'ind', tip: '2×1 brewery with steel tanks. 36 industrial jobs, 3 power, low pollution.' },
+  { id: 'autoplant', icon: '🚙', name: 'Auto plant', cost: 5200, mode: 'one', kind: K.AUTOPLANT, w: 2, h: 2, grp: 'ind', tip: '2×2 auto plant with rows of new cars. 150 industrial jobs, 7 power, medium pollution.' },
+  { id: 'recycle', icon: '♻️', name: 'Recycling', cost: 2800, mode: 'one', kind: K.RECYCLE, w: 2, h: 2, grp: 'ind', tip: '2×2 recycling center. 50 industrial jobs, 4 power, low pollution.' },
+  { id: 'distrib', icon: '🚚', name: 'Distribution', cost: 3200, mode: 'one', kind: K.DISTRIB, w: 2, h: 2, grp: 'ind', tip: '2×2 distribution center with loading docks and trailers. 70 industrial jobs, 4 power, low pollution.' },
+  { id: 'grain', icon: '🌾', name: 'Grain elevator', cost: 900, mode: 'one', kind: K.GRAIN, grp: 'ind', tip: '1×1 grain elevator with tall silos. 20 industrial jobs, 2 power, low pollution.' },
+  { id: 'steel', icon: '🔩', name: 'Steel mill', cost: 6000, mode: 'one', kind: K.STEEL, w: 2, h: 2, grp: 'ind', tip: '2×2 steel mill with a blast furnace. 140 industrial jobs, 8 power, high pollution — keep it away from homes.' },
+  { id: 'data', icon: '💾', name: 'Data center', cost: 7500, mode: 'one', kind: K.DATA, w: 2, h: 2, grp: 'ind', tip: '2×2 tech data center. 60 industrial jobs, 12 power, very low pollution.' },
+  { id: 'port', icon: '🚢', name: 'Shipping port', cost: 28000, mode: 'one', kind: K.PORT, w: 3, h: 2, grp: 'ind', tip: '3×2 shipping port on the shoreline. Place it on dry land right next to water. 90 industrial jobs, 8 power, some pollution. Cargo ships sail in with products, unload at the crane, and sail away; delivery trucks leave on connected roads. Boosts shop and industry demand and brings in $400/month while powered and near a road.' },
+  { id: 'wind', icon: '🌬️', name: 'Wind', cost: 700, mode: 'one', kind: K.WIND, key: 'w', tip: 'Powers the whole town from anywhere (+25 power). Clean, no pollution.' },
+  { id: 'power', icon: '⚡', name: 'Power plant', cost: 5500, mode: 'one', kind: K.POWER, key: 'e', size: 2, tip: '2×2 Power plant. Powers the whole town from anywhere (+150 power), but pollutes nearby.' },
+  { id: 'nuclear', icon: '☢️', name: 'Nuclear', cost: 50000, mode: 'one', kind: K.NUCLEAR, w: 2, h: 2, tip: '2×2 Nuclear power plant. Powers the whole town from anywhere (+600 power, four times a Power Plant). No air pollution, but neighbors do not love living next to it (lowers nearby land value). $250/month.' },
+  { id: 'park', icon: '🌳', name: 'Park', cost: 140, mode: 'rect', kind: K.PARK, key: 'p', tip: 'Parks raise land value so homes and shops grow bigger.' },
+  { id: 'pool', icon: '🏊', name: 'Backyard pool', cost: 350, mode: 'one', kind: K.POOL, tip: '1×1 fenced backyard swimming pool with a deck, lounge chairs and a diving board. Place it on an open square right next to a house. Makes the neighbors happier and raises nearby land value.' },
+  { id: 'picnic', icon: '🧺', name: 'Picnic park', cost: 130, mode: 'one', kind: K.PICNIC, tip: 'Picnic park with a timber shelter, checkered picnic tables, a grill, shade trees and flowers. Raises nearby land value. $4/month, no power, zero pollution.' },
+  { id: 'waterpark', icon: '🌊', name: 'Waterpark', cost: 6000, mode: 'one', kind: K.WATERPARK, size: 2, tip: '2×2 Waterpark with pools, twisting slides, umbrellas and a ticket booth. 35 leisure jobs, 4 power, $45/month, zero pollution, and a strong nearby land-value boost.' },
   { id: 'tree', icon: '🌲', name: 'Trees', cost: 5, mode: 'rect', key: 't', tip: 'Plant trees on open land.' },
-  { id: 'hills', icon: '⛰️', name: 'Hills', cost: 20, mode: 'rect', kind: K.HILL, tip: 'Drag to shape rolling green hills on open land. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
-  { id: 'mountain', icon: '🏔️', name: 'Mountain', cost: 40, mode: 'rect', kind: K.MOUNTAIN, tip: 'Drag to raise rocky alpine peaks. Neighboring mountain tiles form a range. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
-  { id: 'police', icon: '🚓', name: 'Police', cost: 600, mode: 'one', kind: K.POLICE, tip: 'Makes nearby land more valuable.' },
-  { id: 'fire', icon: '🚒', name: 'Fire', cost: 600, mode: 'one', kind: K.FIRE, tip: 'Makes nearby land more valuable.' },
-  { id: 'school', icon: '🏫', name: 'School', cost: 900, mode: 'one', kind: K.SCHOOL, tip: 'Families love schools. Big land value boost.' },
-  { id: 'mansion', icon: '🏛️', name: 'Mansion', cost: 1500, mode: 'one', kind: K.MANSION, size: 2, tip: "2×2 Mayor's Mansion. A stately landmark that strongly raises nearby land value and town pride. Uses 2 power, $25/month." },
-  { id: 'cityhall', icon: '🏛️', name: 'City hall', cost: 3500, mode: 'one', kind: K.CITYHALL, size: 2, tip: '2×2 City Hall. Grand civic hall with a clock tower, columns and a flagpole. Strong civic land-value boost nearby (within 6 tiles) and civic pride. Uses 4 power, $25/month, zero pollution.' },
+  { id: 'hills', icon: '⛰️', name: 'Hills', cost: 30, mode: 'rect', kind: K.HILL, tip: 'Drag to shape rolling green hills on open land. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
+  { id: 'mountain', icon: '🏔️', name: 'Mountain', cost: 60, mode: 'rect', kind: K.MOUNTAIN, tip: 'Drag to raise rocky alpine peaks. Neighboring mountain tiles form a range. Scenic land-value boost nearby. No upkeep, no power, zero pollution. Bulldoze flattens them back to grass.' },
+  { id: 'police', icon: '🚓', name: 'Police', cost: 1000, mode: 'one', kind: K.POLICE, tip: 'Makes nearby land more valuable.' },
+  { id: 'fire', icon: '🚒', name: 'Fire', cost: 1000, mode: 'one', kind: K.FIRE, tip: 'Makes nearby land more valuable.' },
+  { id: 'school', icon: '🏫', name: 'School', cost: 1500, mode: 'one', kind: K.SCHOOL, tip: 'Families love schools. Big land value boost.' },
+  { id: 'mansion', icon: '🏛️', name: 'Mansion', cost: 3000, mode: 'one', kind: K.MANSION, size: 2, tip: "2×2 Mayor's Mansion. A stately landmark that strongly raises nearby land value and town pride. Uses 2 power, $25/month." },
+  { id: 'cityhall', icon: '🏛️', name: 'City hall', cost: 6500, mode: 'one', kind: K.CITYHALL, size: 2, tip: '2×2 City Hall. Grand civic hall with a clock tower, columns and a flagpole. Strong civic land-value boost nearby (within 6 tiles) and civic pride. Uses 4 power, $25/month, zero pollution.' },
   { id: 'airport', icon: '✈️', name: 'Airport', cost: 100000, mode: 'one', kind: K.AIRPORT, size: 2, w: 2, h: 8, tip: '2×8 Airport with a long runway, terminal, control tower and hangar. +120 jobs and a big boost to shop demand. Uses 10 power, $200/month, some noise nearby.' },
-  { id: 'stadium', icon: '🏟️', name: 'Stadium', cost: 8000, mode: 'one', kind: K.STADIUM, unlock: 2000, size: 2, tip: '2×2 Stadium. Opens at 2,000 people. Boosts shops across town.' },
+  { id: 'stadium', icon: '🏟️', name: 'Stadium', cost: 14000, mode: 'one', kind: K.STADIUM, unlock: 2000, size: 2, tip: '2×2 Stadium. Opens at 2,000 people. Boosts shops across town.' },
   { id: 'bulldoze', icon: '🚜', name: 'Bulldoze', cost: 5, mode: 'rect', key: 'x', tip: 'Drag a box to clear anything.' },
 ];
-const UPKEEP = { [K.CITYHALL]: 25, [K.WATERPARK]: 45, [K.PICNIC]: 4, [K.MANSION]: 25, [K.AIRPORT]: 200, [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
+const UPKEEP = { [K.NUCLEAR]: 250, [K.CITYHALL]: 25, [K.WATERPARK]: 45, [K.PICNIC]: 4, [K.MANSION]: 25, [K.AIRPORT]: 200, [K.POWER]: 80, [K.WIND]: 15, [K.POLICE]: 40, [K.FIRE]: 40, [K.SCHOOL]: 60, [K.PARK]: 2, [K.STADIUM]: 150, [K.DOCK]: 10, [K.RAMP]: 8 };
 const CAP = {
   [K.R]: [0, 10, 40, 120],
   [K.C]: [0, 8, 30, 90],
@@ -216,12 +267,18 @@ const CAP = {
   [K.GAS]: [55, 55],
   [K.EV]: [8, 8],
   [K.WATERPARK]: [35, 35],
+  [K.GROCERY]: [28, 28], [K.DINER]: [16, 16], [K.COFFEE]: [10, 10], [K.BANK]: [32, 32], [K.HOTEL]: [70, 70], [K.THEATER]: [45, 45], [K.HARDWARE]: [18, 18], [K.FASTFOOD]: [22, 22], [K.PIZZA]: [14, 14], [K.MEXICAN]: [16, 16], [K.STEAK]: [26, 26], [K.FAMILYREST]: [30, 30],
+  [K.LUMBER]: [40, 40], [K.BREWERY]: [36, 36], [K.AUTOPLANT]: [150, 150], [K.RECYCLE]: [50, 50], [K.DISTRIB]: [70, 70], [K.GRAIN]: [20, 20], [K.STEEL]: [140, 140], [K.DATA]: [60, 60], [K.PORT]: [90, 90],
+  [K.COTTAGE]: [8, 8], [K.RANCH]: [16, 16], [K.TWOSTORY]: [28, 28], [K.TOWNHOUSE]: [55, 55], [K.APARTMENT]: [100, 100], [K.MOBILE]: [40, 40], [K.APTCOMPLEX]: [240, 240], [K.LUXURY]: [200, 200],
 };
-const POWER_OUT = { [K.POWER]: 150, [K.WIND]: 25 }; // town-wide power grid (town3)
+const POWER_OUT = { [K.POWER]: 150, [K.WIND]: 25, [K.NUCLEAR]: 600 }; // town-wide power grid (town3); town7 nuclear +600 // town-wide power grid (town3)
 const CIVIC_USE = { [K.CITYHALL]: 4, [K.MANSION]: 2, [K.AIRPORT]: 10, [K.POLICE]: 2, [K.FIRE]: 2, [K.SCHOOL]: 3, [K.STADIUM]: 5 };
 const ZONE_USE = [1, 1, 2, 4]; // power a zoned tile uses by level: empty lot, small, medium, large
 const OFFICE_USE = [2, 2, 3, 5];
-const BUILDING_USE = { [K.WATERPARK]: 4, [K.GAS]: 3, [K.EV]: 4, [K.TAXI]: 2, [K.MALL]: 6, [K.FARM]: 1, [K.WAREHOUSE]: 2, [K.FACTORY]: 8, [K.DEALER]: 4 };
+const BUILDING_USE = { [K.WATERPARK]: 4, [K.GAS]: 3, [K.EV]: 4, [K.TAXI]: 2, [K.MALL]: 6, [K.FARM]: 1, [K.WAREHOUSE]: 2, [K.FACTORY]: 8, [K.DEALER]: 4,
+  [K.GROCERY]: 2, [K.DINER]: 1, [K.COFFEE]: 1, [K.BANK]: 2, [K.HOTEL]: 5, [K.THEATER]: 4, [K.HARDWARE]: 1, [K.FASTFOOD]: 2, [K.PIZZA]: 1, [K.MEXICAN]: 1, [K.STEAK]: 2, [K.FAMILYREST]: 2,
+  [K.LUMBER]: 3, [K.BREWERY]: 3, [K.AUTOPLANT]: 7, [K.RECYCLE]: 4, [K.DISTRIB]: 4, [K.GRAIN]: 2, [K.STEEL]: 8, [K.DATA]: 12, [K.PORT]: 8,
+  [K.COTTAGE]: 1, [K.RANCH]: 1, [K.TWOSTORY]: 2, [K.TOWNHOUSE]: 3, [K.APARTMENT]: 3, [K.MOBILE]: 2, [K.APTCOMPLEX]: 5, [K.LUXURY]: 6 };
 let powerGrid = { supply: 0, used: 0, short: false };
 const RADIUS = { [K.POLICE]: 9, [K.FIRE]: 9, [K.SCHOOL]: 9, [K.STADIUM]: 14, [K.MALL]: 6, [K.DOCK]: 5, [K.RAMP]: 4 };
 const SPEEDS = [0, 650, 260, 80];
@@ -258,9 +315,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const idx = (x, y) => y * N + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
 const fmt = (n) => Math.round(n).toLocaleString();
-const isCom = (k) => k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER || k === K.TAXI || k === K.GAS || k === K.EV || k === K.WATERPARK;
-const isInd = (k) => k === K.I || k === K.FARM || k === K.WAREHOUSE || k === K.FACTORY || k === K.CROPS;
-const isConsumer = (k) => k === K.R || isCom(k) || isInd(k);
+const isCom = (k) => k === K.GROCERY || k === K.DINER || k === K.COFFEE || k === K.BANK || k === K.HOTEL || k === K.THEATER || k === K.HARDWARE || k === K.FASTFOOD || k === K.PIZZA || k === K.MEXICAN || k === K.STEAK || k === K.FAMILYREST || k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER || k === K.TAXI || k === K.GAS || k === K.EV || k === K.WATERPARK;
+const isInd = (k) => k === K.LUMBER || k === K.BREWERY || k === K.AUTOPLANT || k === K.RECYCLE || k === K.DISTRIB || k === K.GRAIN || k === K.STEEL || k === K.DATA || k === K.PORT || k === K.I || k === K.FARM || k === K.WAREHOUSE || k === K.FACTORY || k === K.CROPS;
+const isHome = (k) => k === K.COTTAGE || k === K.RANCH || k === K.TWOSTORY || k === K.TOWNHOUSE || k === K.APARTMENT || k === K.MOBILE || k === K.APTCOMPLEX || k === K.LUXURY;
+const isConsumer = (k) => k === K.R || isHome(k) || isCom(k) || isInd(k);
+const LAND_NEED = { [K.APTCOMPLEX]: 40, [K.LUXURY]: 46 }; // town7: high-end housing needs good land value
 function kindSize(k) { return SIZE[k] || 1; }
 function kindDims(k) { const d = DIMS[k]; return d ? { w: d[0], h: d[1] } : { w: 1, h: 1 }; }
 function isMulti(k) { const d = kindDims(k); return d.w > 1 || d.h > 1; }
@@ -457,6 +516,25 @@ function recalc() {
     else if (k === K.HILL) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 4 * (1 - dd / 5))));
     else if (k === K.WALL) area(cx, cy, 2, (j) => (scenicB[j] = Math.max(scenicB[j], 2)));
     else if (k === K.MOUNTAIN) area(cx, cy, 5, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 7 * (1 - dd / 7))));
+    // town7
+    else if (k === K.POOL) area(cx, cy, 2, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 6 * (1 - dd / 3))));
+    else if (k === K.DINER || k === K.PIZZA || k === K.MEXICAN || k === K.FASTFOOD) area(cx, cy, 2, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 3 * (1 - dd / 3))));
+    else if (k === K.STEAK || k === K.FAMILYREST) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 4 * (1 - dd / 4))));
+    else if (k === K.COFFEE) area(cx, cy, 2, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 3 * (1 - dd / 3))));
+    else if (k === K.BANK) area(cx, cy, 3, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 4 * (1 - dd / 4))));
+    else if (k === K.HOTEL) area(cx, cy, 4, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 6 * (1 - dd / 5))));
+    else if (k === K.THEATER) area(cx, cy, 4, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 5 * (1 - dd / 5))));
+    else if (k === K.LUXURY) area(cx, cy, 4, (j, dd) => (scenicB[j] = Math.max(scenicB[j], 6 * (1 - dd / 5))));
+    if (k === K.NUCLEAR) area(cx, cy, 8, (j, dd) => (scenicB[j] -= 16 * (1 - dd / 9)));
+    if (k === K.LUMBER) area(cx, cy, 4, (j, d) => (poll[j] += 9 * (1 - d / 5)));
+    if (k === K.BREWERY) area(cx, cy, 3, (j, d) => (poll[j] += 4 * (1 - d / 4)));
+    if (k === K.AUTOPLANT) area(cx, cy, 6, (j, d) => (poll[j] += 20 * (1 - d / 7)));
+    if (k === K.RECYCLE) area(cx, cy, 3, (j, d) => (poll[j] += 5 * (1 - d / 4)));
+    if (k === K.DISTRIB) area(cx, cy, 3, (j, d) => (poll[j] += 5 * (1 - d / 4)));
+    if (k === K.GRAIN) area(cx, cy, 3, (j, d) => (poll[j] += 3 * (1 - d / 4)));
+    if (k === K.STEEL) area(cx, cy, 7, (j, d) => (poll[j] += 34 * (1 - d / 8)));
+    if (k === K.DATA) area(cx, cy, 2, (j, d) => (poll[j] += 1 * (1 - d / 3)));
+    if (k === K.PORT) area(cx, cy, 4, (j, d) => (poll[j] += 8 * (1 - d / 5)));
     if (k === K.AIRPORT) area(cx, cy, 6, (j, dd) => (poll[j] += 14 * (1 - dd / 7)));
     if (k === K.GAS) area(cx, cy, 2, (j, dd) => (poll[j] += 2 * (1 - dd / 3)));
     if (k === K.I && level[i]) area(cx, cy, 5, (j, d) => (poll[j] += 11 * level[i] * (1 - d / 6)));
@@ -527,6 +605,14 @@ function powerUp() {
 }
 function powerState() { const { supply, used } = powerGrid; return used > supply ? 'short' : supply > 0 && used >= supply * 0.85 ? 'low' : 'ok'; }
 
+// town7: built homes. Higher-end homes house more people where land value is high.
+function housingPop(k, i) {
+  const base = CAP[k][0] || 0, lv = land[i];
+  if (k === K.LUXURY) return Math.round(base * (lv >= 70 ? 1.25 : lv >= 55 ? 1.1 : 1));
+  if (k === K.APTCOMPLEX || k === K.APARTMENT) return Math.round(base * (lv >= 60 ? 1.15 : lv < 35 ? 0.85 : 1));
+  if (k === K.MOBILE) return base;
+  return Math.round(base * (lv >= 60 ? 1.1 : 1));
+}
 function countStats() {
   const s = { pop: 0, jobsC: 0, jobsI: 0, roads: 0, zones: 0, unpowered: 0, noRoad: 0, stadiums: 0, docks: 0, ramps: 0, upkeep: 0 };
   for (let i = 0; i < N * N; i++) {
@@ -543,13 +629,18 @@ function countStats() {
         const fx = i % N, fy = (i / N) | 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(fx + dx, fy + dy) && kind[idx(fx + dx, fy + dy)] === K.FARM) { c += 2; break; }
       }
-      if (k === K.R) s.pop += c; else if (isCom(k)) s.jobsC += c; else s.jobsI += c;
+      if (isHome(k)) {
+        c = housingPop(k, i);
+        if (!powered[i] || !hasRoadAcc(i)) c = 0; // town7 homes need power and a nearby road, like zoned homes
+      }
+      if (k === K.R || isHome(k)) s.pop += c; else if (isCom(k)) s.jobsC += c; else s.jobsI += c;
     }
     if (k === K.STADIUM) s.stadiums++;
     if (k === K.AIRPORT) { s.airports = (s.airports || 0) + 1; s.jobsC += CAP[K.AIRPORT][0]; }
     if (k === K.MANSION) s.mansions = (s.mansions || 0) + 1;
     if (k === K.CITYHALL) s.cityhalls = (s.cityhalls || 0) + 1;
     if (k === K.TAXI) s.taxis = (s.taxis || 0) + 1;
+    if (k === K.PORT && powered[i] && hasRoadAcc(i)) s.ports = (s.ports || 0) + 1;
     if (k === K.DOCK) s.docks++;
     if (k === K.RAMP) s.ramps++;
     if (UPKEEP[k]) s.upkeep += UPKEEP[k];
@@ -559,8 +650,8 @@ function countStats() {
 function calcDemand() {
   const p = stats.pop, jobs = stats.jobsC + stats.jobsI, workers = p * 0.55, pen = (G.tax - 7) * 0.06;
   D.r = clamp((jobs - workers + 60) / Math.max(100, p * 0.25) - pen, -1, 1);
-  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1 + (stats.airports || 0) * 0.25 + ((stats.mansions || 0) + (stats.cityhalls || 0)) * 0.05 + Math.min(0.12, (stats.taxis || 0) * 0.04), -1, 1);
-  D.i = clamp((p * 0.33 - stats.jobsI + 25) / Math.max(50, p * 0.08) - pen, -1, 1);
+  D.c = clamp((p * 0.22 - stats.jobsC + 12) / Math.max(50, p * 0.08) - pen + stats.stadiums * 0.1 + (stats.airports || 0) * 0.25 + ((stats.mansions || 0) + (stats.cityhalls || 0)) * 0.05 + Math.min(0.12, (stats.taxis || 0) * 0.04) + Math.min(0.3, (stats.ports || 0) * 0.15), -1, 1);
+  D.i = clamp((p * 0.33 - stats.jobsI + 25) / Math.max(50, p * 0.08) - pen + Math.min(0.3, (stats.ports || 0) * 0.15), -1, 1);
 }
 function maxLevel(k, i) {
   if (k === K.R) return land[i] >= 62 ? 3 : land[i] >= 42 ? 2 : 1;
@@ -590,7 +681,7 @@ function tickDay() {
   updateUI();
 }
 function budget() {
-  const income = Math.round((stats.pop + stats.jobsC * 1.4 + stats.jobsI * 1.1) * G.tax / 100 * 3);
+  const income = Math.round((stats.pop + stats.jobsC * 1.4 + stats.jobsI * 1.1) * G.tax / 100 * 3) + (stats.ports || 0) * 400; // town7: shipping ports deliver products (+$400/month each while working)
   let roadUp = 0;
   for (let i = 0; i < N * N; i++) if (kind[i] === K.ROAD || kind[i] === K.XWALK) roadUp += LANE_UPKEEP[roadLanes(i)]; else if (kind[i] === K.BRIDGE) roadUp += 0.4;
   const roads = Math.round(roadUp);
@@ -614,6 +705,39 @@ function monthEnd() {
 
 // ================= building =================
 function treeCost(i) { return trees[i] ? 5 : 0; }
+// town7: a backyard pool must sit right next to a home (zoned Homes or any built home)
+function isHomeTileAt(j) { const a = anchorOf(j), k = kind[a]; return k === K.R || isHome(k); }
+function homeNextTo(x, y, ignore) {
+  for (const [dx, dy] of DIRS4) {
+    if (!inb(x + dx, y + dy)) continue;
+    const j = idx(x + dx, y + dy);
+    if (ignore && ignore.has(j)) continue;
+    if (isHomeTileAt(j)) return true;
+  }
+  return false;
+}
+function footprintTouchesWater(x, y, dd) {
+  for (let dy = 0; dy < dd.h; dy++) for (let dx = 0; dx < dd.w; dx++) {
+    if (dx && dx !== dd.w - 1 && dy && dy !== dd.h - 1) continue;
+    for (const [ax, ay] of DIRS4) { const nx = x + dx + ax, ny = y + dy + ay; if (inb(nx, ny) && ground[idx(nx, ny)] === 1) return true; }
+  }
+  return false;
+}
+// which side of a port faces the water: [dx, dy], preferring the side with the most water frontage
+function portWaterDir(a) {
+  const x = a % N, y = (a / N) | 0, dd = tileDims(a);
+  let best = null, bn = 0;
+  for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    let n = 0;
+    for (let q = 0; q < (dx ? dd.h : dd.w); q++) {
+      const ex = dx === 1 ? x + dd.w : dx === -1 ? x - 1 : x + q;
+      const ey = dy === 1 ? y + dd.h : dy === -1 ? y - 1 : y + q;
+      if (inb(ex, ey) && ground[idx(ex, ey)] === 1) n++;
+    }
+    if (n > bn) { bn = n; best = [dx, dy]; }
+  }
+  return best;
+}
 function placeCost(t, x, y) {
   if (!inb(x, y)) return null;
   const i = idx(x, y), k = kind[i], water = ground[i] === 1;
@@ -639,16 +763,32 @@ function placeCost(t, x, y) {
       if (k === K.EMPTY || k === K.ROAD) return 120 + (k === K.EMPTY ? treeCost(i) : 0);
       return null;
     case 'tree': if (water || k !== K.EMPTY || trees[i] >= 3) return null; return 5;
+    case 'pool':
+      if (water || k !== K.EMPTY) return null;
+      if (!homeNextTo(x, y)) return null;
+      return t.cost + treeCost(i);
+    case 'port': {
+      const dd = kindDims(K.PORT); let tc = 0;
+      for (let dy = 0; dy < dd.h; dy++) for (let dx = 0; dx < dd.w; dx++) {
+        if (!inb(x + dx, y + dy)) return null;
+        const j = idx(x + dx, y + dy);
+        if (ground[j] === 1 || kind[j] !== K.EMPTY) return null;
+        tc += treeCost(j);
+      }
+      if (!footprintTouchesWater(x, y, dd)) return null;
+      return t.cost + tc;
+    }
     case 'bulldoze': {
       if (k !== K.EMPTY) {
         const ak = kind[anchorOf(i)];
-        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER || ak === K.MANSION || ak === K.CITYHALL) ? 100 : ak === K.AIRPORT ? 200 : 5;
+        return (ak === K.POWER || ak === K.STADIUM || ak === K.MALL || ak === K.FACTORY || ak === K.DEALER || ak === K.MANSION || ak === K.CITYHALL || ak === K.HOTEL || ak === K.AUTOPLANT || ak === K.STEEL || ak === K.LUXURY || ak === K.APTCOMPLEX) ? 100 : (ak === K.AIRPORT || ak === K.NUCLEAR || ak === K.PORT) ? 200 : 5;
       }
       return trees[i] ? 5 : null;
     }
     default: {
       const dd = kindDims(t.kind);
       let tc = 0;
+      if (LAND_NEED[t.kind] && land[i] < LAND_NEED[t.kind]) return null;
       for (let dy = 0; dy < dd.h; dy++) for (let dx = 0; dx < dd.w; dx++) {
         if (!inb(x + dx, y + dy)) return null;
         const j = idx(x + dx, y + dy);
@@ -791,6 +931,11 @@ function normalizePaths() {
     if (other) vari[i] = 1 - cur;
   }
 }
+function poolWhy(list) {
+  const [x, y] = list[0] || [];
+  if (inb(x, y)) { const i = idx(x, y); if (ground[i] === 1) return '🏊 Backyard pools go on dry land, on an open square next to a house.'; if (kind[i] !== K.EMPTY) return '🏊 That square is taken. Put the Backyard pool on an open square right next to a house.'; }
+  return '🏊 A Backyard pool needs to be on an open square right next to a house (Homes zone or a built home).';
+}
 function apply(t, list) {
   if (t.unlock && G.best < t.unlock) { toast(`🔒 ${t.name} opens when your town reaches ${fmt(t.unlock)} people.`); return; }
   let spent = 0, placed = 0, broke = false;
@@ -805,7 +950,10 @@ function apply(t, list) {
   applyList = null; placeAxis = -1;
   if (broke) toast('💸 Not enough money for all of that.');
   else if (!placed) {
-    if (t.id === 'dock' || t.id === 'ramp') toast(`Place ${t.name} on water next to land.`);
+    if (t.id === 'pool') toast(poolWhy(list), 3600);
+    else if (t.id === 'port') toast('🚢 Place the 3×2 Shipping port on open, dry land right next to the water (one side must touch the shore).', 4200);
+    else if (LAND_NEED[t.kind] && list.length && inb(list[0][0], list[0][1]) && kind[idx(list[0][0], list[0][1])] === K.EMPTY && ground[idx(list[0][0], list[0][1])] !== 1 && land[idx(list[0][0], list[0][1])] < LAND_NEED[t.kind]) toast('💎 ' + t.name + ' needs land value ' + LAND_NEED[t.kind] + '+ here (now ' + Math.round(land[idx(list[0][0], list[0][1])]) + '). Add parks, schools or police nearby first.', 4200);
+    else if (t.id === 'dock' || t.id === 'ramp') toast(`Place ${t.name} on water next to land.`);
     else if (t.id === 'bridge') toast('🌉 Place Bridges on water tiles (drag across a river or lake).');
     else if (t.id === 'path') toast('🚶 Place walking paths on open, dry land, or drag one across a street to make a crosswalk.');
     else if (t.id === 'wall') toast('🧱 Place Stone walls on open, dry land.');
@@ -1813,6 +1961,8 @@ function drawBuilding(x, y, i, k, lv, v, detail, sz = 1) {
     drawHills(x, y, i, detail);
   } else if (k === K.MOUNTAIN) {
     drawMountain(x, y, i, detail);
+  } else if (T7_DRAW[k]) {
+    T7_DRAW[k](x, y, i, v, detail);
   }
 }
 
@@ -2247,6 +2397,883 @@ function dressBuilding(x, y, i, k, lv, v, detail, d) {
     }
   }
 }
+
+// ================= town7: new buildings, backyard pool, nuclear plant, shipping port =================
+const T7_DRAW = {};
+function t7pad(x, y, w, h, col, ins = 0.04) { poly([P(x + ins, y + ins), P(x + w - ins, y + ins), P(x + w - ins, y + h - ins), P(x + ins, y + h - ins)], col); }
+function t7sign(gx, gy, z, text, bg, fg, fs = 5.5) {
+  const [sx, sy] = P(gx, gy, z);
+  ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 5, h = fs + 3;
+  ctx.fillStyle = bg; ctx.fillRect(sx - w / 2, sy - h / 2, w, h);
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.6; ctx.strokeRect(sx - w / 2, sy - h / 2, w, h);
+  ctx.fillStyle = fg; ctx.fillText(text, sx, sy + 0.3);
+}
+function t7post(gx, gy, z0, h, col, w = 1.2) { const a = P(gx, gy, z0), b = P(gx, gy, z0 + h); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+function t7line(pts, col, w) { strokeSeg(pts.map(([a, b, h]) => P(a, b, h || 0)), col, w); }
+function t7car(gx, gy, col, along = 'x') {
+  if (along === 'x') { box(gx, gy, 0.15, 0.07, 2.6, col, 0.8); box(gx - 0.01, gy, 0.07, 0.06, 2.0, '#cfe3f2', 3.4); }
+  else { box(gx, gy, 0.07, 0.15, 2.6, col, 0.8); box(gx, gy - 0.01, 0.06, 0.07, 2.0, '#cfe3f2', 3.4); }
+  for (const f of [-0.09, 0.09]) { const a = along === 'x' ? [gx + f, gy + 0.075] : [gx + 0.075, gy + f]; box(a[0], a[1], 0.025, 0.012, 1.4, '#1b1d20', 0.2); }
+}
+function t7truck(gx, gy, col, along = 'x') {
+  if (along === 'x') { box(gx - 0.04, gy, 0.15, 0.075, 5.2, col, 1); box(gx + 0.15, gy, 0.045, 0.07, 4.2, shade(col, -0.25), 1); }
+  else { box(gx, gy - 0.04, 0.075, 0.15, 5.2, col, 1); box(gx, gy + 0.15, 0.07, 0.045, 4.2, shade(col, -0.25), 1); }
+}
+function t7umbrella(gx, gy, col) {
+  t7post(gx, gy, 0, 8, '#f4f1e8', 1);
+  const [ux, uy] = P(gx, gy, 8);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ux - 6, uy + 1); ctx.quadraticCurveTo(ux, uy - 6, ux + 6, uy + 1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(ux - 2, uy - 1.2); ctx.quadraticCurveTo(ux, uy - 5.4, ux + 2, uy - 1.2); ctx.closePath(); ctx.fill();
+}
+function t7cone(cx, cy, r, h, z0, col) { // conical roof / cap
+  const [bx, by] = P(cx, cy, z0), [tx, ty] = P(cx, cy, z0 + h);
+  ctx.fillStyle = shade(col, -0.18); ctx.beginPath(); ctx.moveTo(bx - r, by); ctx.lineTo(tx, ty); ctx.lineTo(bx + r, by); ctx.ellipse(bx, by, r, r * 0.5, 0, 0, Math.PI, true); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(col, 0.08); ctx.beginPath(); ctx.moveTo(bx - r, by); ctx.lineTo(tx, ty); ctx.lineTo(bx, by + r * 0.5); ctx.closePath(); ctx.fill();
+}
+function t7dome(cx, cy, r, z0, col) {
+  const [bx, by] = P(cx, cy, z0);
+  const g = ctx.createLinearGradient(bx - r, by - r, bx + r, by);
+  g.addColorStop(0, shade(col, 0.25)); g.addColorStop(1, shade(col, -0.22));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(bx, by, r, r * 0.5, 0, 0, Math.PI); ctx.ellipse(bx, by, r, r * 1.05, Math.PI, 0, Math.PI, true); ctx.closePath(); ctx.fill();
+}
+function t7fenceRun(x0, y0, x1, y1, h, col, posts, detail) {
+  const a = P(x0, y0, h * 0.92), b = P(x1, y1, h * 0.92), c = P(x0, y0, h * 0.35), d = P(x1, y1, h * 0.35);
+  ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
+  if (detail) {
+    ctx.lineWidth = 0.5; ctx.beginPath();
+    for (let n = 1; n < posts * 3; n++) {
+      const t = n / (posts * 3), gx = x0 + (x1 - x0) * t, gy = y0 + (y1 - y0) * t;
+      const p0 = P(gx, gy, 0.3), p1 = P(gx, gy, h * 0.92); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+    }
+    ctx.stroke();
+  }
+  for (let n = 0; n <= posts; n++) { const t = n / posts; t7post(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0, h, shade(col, -0.2), 1.4); }
+}
+function t7stripes(cx, cy, fx, fy, z0, z1, cols, n = 8) {
+  for (const [ax, sg] of frontFaces()) for (let s = 0; s < n; s++) faceRect(cx, cy, fx, fy, ax, sg, s / n, (s + 1) / n, z0, z1, cols[s % cols.length]);
+}
+
+// ---------- commercial ----------
+T7_DRAW[K.GROCERY] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.25);
+  t7pad(x, y, 2, 1, '#8f9398');
+  for (const px of [0.12, 1.88]) for (const py of [0.12, 0.88]) if (detail) { const [a, b] = P(x + px, y + py); ctx.fillStyle = '#e8e2c8'; ctx.fillRect(a - 1.5, b - 0.6, 3, 1.2); }
+  box(x + 1.0, y + 0.42, 0.86, 0.34, 15, '#efe3c8');
+  box(x + 1.0, y + 0.42, 0.89, 0.37, 2.2, '#2f8f4e', 15);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 1.0, y + 0.42, 0.86, 0.34, ax, sg, 0.06, 0.62, 1.2, 9, '#bfe4f7');
+    faceRect(x + 1.0, y + 0.42, 0.86, 0.34, ax, sg, 0.72, 0.86, 0.3, 8.4, '#5a7d8c');
+  }
+  t7stripes(x + 1.0, y + 0.42, 0.88, 0.36, 9.4, 11.6, ['#2f8f4e', '#f7f7f2'], 10);
+  if (detail) t7sign(x + 1.0, y + 0.42, 20.5, 'GROCERY', '#2f8f4e', '#fff', 5.6);
+  // produce crates out front
+  if (detail) for (let n = 0; n < 3; n++) { box(x + 0.36 + n * 0.2, y + 0.84, 0.08, 0.05, 2.4, '#b5854a'); box(x + 0.36 + n * 0.2, y + 0.84, 0.07, 0.045, 1.2, ['#e0533d', '#f2a33a', '#6fb04a'][n], 2.4); }
+};
+T7_DRAW[K.DINER] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.18);
+  t7pad(x, y, 1, 1, '#7d8186');
+  box(x + 0.5, y + 0.46, 0.38, 0.27, 11, '#e6eaee');
+  box(x + 0.5, y + 0.46, 0.4, 0.29, 1.6, '#c9ced4', 11);
+  box(x + 0.5, y + 0.46, 0.36, 0.25, 1.2, '#dfe4e8', 12.6);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.5, y + 0.46, 0.38, 0.27, ax, sg, 0.06, 0.94, 3.2, 8.2, '#a9d8f2');
+    faceRect(x + 0.5, y + 0.46, 0.38, 0.27, ax, sg, 0.06, 0.94, 1.2, 2.8, '#c0392b');
+    for (let n = 0; n < 5; n++) faceRect(x + 0.5, y + 0.46, 0.38, 0.27, ax, sg, 0.1 + n * 0.18, 0.12 + n * 0.18, 3.2, 8.2, 'rgba(255,255,255,.55)');
+  }
+  if (detail) t7sign(x + 0.5, y + 0.44, 17, 'DINER', '#c0392b', '#fff6d8', 5.5);
+  if (detail) t7car(x + 0.2, y + 0.86, '#2e86de');
+};
+T7_DRAW[K.COFFEE] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.16);
+  t7pad(x, y, 1, 1, '#cdbfa6', 0.06);
+  box(x + 0.42, y + 0.36, 0.28, 0.24, 12, '#8a5a3c');
+  gableRoof(x + 0.42, y + 0.36, 0.31, 0.27, 12, 6, '#3f5b45');
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.42, y + 0.36, 0.28, 0.24, ax, sg, 0.1, 0.42, 2, 8, '#ffe3a8');
+    faceRect(x + 0.42, y + 0.36, 0.28, 0.24, ax, sg, 0.6, 0.76, 0, 7.5, '#3b2a1e');
+  }
+  t7stripes(x + 0.42, y + 0.36, 0.3, 0.26, 8.4, 10, ['#2f6b45', '#f7f4ea'], 8);
+  if (detail) {
+    // patio tables with umbrellas
+    t7umbrella(x + 0.8, y + 0.78, '#c0392b');
+    box(x + 0.8, y + 0.78, 0.06, 0.06, 2.6, '#f4f1e8');
+    t7umbrella(x + 0.18, y + 0.74, '#e0a32e');
+    box(x + 0.18, y + 0.74, 0.06, 0.06, 2.6, '#f4f1e8');
+    t7sign(x + 0.42, y + 0.34, 21, 'COFFEE', '#3f5b45', '#fff', 4.6);
+  }
+};
+T7_DRAW[K.BANK] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.25);
+  t7pad(x, y, 2, 1, '#cfc9bb');
+  box(x + 1.0, y + 0.46, 0.78, 0.36, 4, '#e8e2d4');
+  box(x + 1.0, y + 0.42, 0.7, 0.32, 17, '#efe9dc', 4);
+  // pediment
+  for (const [ax, sg] of frontFaces()) {
+    const p0 = facePt(x + 1.0, y + 0.42, 0.74, 0.36, ax, sg, 0, 21), p1 = facePt(x + 1.0, y + 0.42, 0.74, 0.36, ax, sg, 1, 21), pm = facePt(x + 1.0, y + 0.42, 0.74, 0.36, ax, sg, 0.5, 28);
+    poly([p0, p1, pm], ax === 'y' ? '#d9d1c0' : '#cfc6b3');
+    for (let n = 0; n < 6; n++) { const u = 0.08 + n * 0.168; faceRect(x + 1.0, y + 0.42, 0.72, 0.34, ax, sg, u, u + 0.05, 4, 20.5, '#fbf8f0'); }
+    faceRect(x + 1.0, y + 0.42, 0.72, 0.34, ax, sg, 0.44, 0.56, 4, 12, '#4a3a2a');
+  }
+  box(x + 1.0, y + 0.42, 0.76, 0.38, 1.6, '#e2dac9', 21);
+  if (detail) t7sign(x + 1.0, y + 0.42, 25, 'BANK', '#1f3f6e', '#f3d77a', 5);
+  // drive-through ATM lane
+  if (detail) { box(x + 0.1, y + 0.5, 0.05, 0.05, 5, '#d6dbe0'); box(x + 0.1, y + 0.5, 0.07, 0.04, 2.4, '#2d6fb5', 4); }
+};
+T7_DRAW[K.HOTEL] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.35);
+  t7pad(x, y, 2, 2, '#b9b3a6');
+  poly([P(x + 0.1, y + 1.2), P(x + 1.9, y + 1.2), P(x + 1.9, y + 1.9), P(x + 0.1, y + 1.9)], '#6f7378');
+  box(x + 1.0, y + 0.72, 0.8, 0.56, 58, '#e7d3b8');
+  box(x + 1.0, y + 0.72, 0.83, 0.59, 2.2, '#8d3b3b', 58);
+  for (const [ax, sg] of frontFaces()) {
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 6; c++) {
+      const u = 0.08 + c * 0.15, z = 9 + r * 7;
+      faceRect(x + 1.0, y + 0.72, 0.8, 0.56, ax, sg, u, u + 0.09, z, z + 4.4, (r + c + v) % 5 === 0 ? '#ffe2a0' : '#6f9cc4');
+    }
+    faceRect(x + 1.0, y + 0.72, 0.8, 0.56, ax, sg, 0.04, 0.96, 0, 7, '#5b3a2a');
+    faceRect(x + 1.0, y + 0.72, 0.8, 0.56, ax, sg, 0.4, 0.6, 0, 5.5, '#f2d27a');
+  }
+  // entrance canopy
+  box(x + 1.0, y + 1.42, 0.3, 0.16, 1.2, '#8d3b3b', 6.5);
+  for (const px of [0.74, 1.26]) t7post(x + px, y + 1.56, 0, 6.5, '#d8c48a', 1.4);
+  if (detail) {
+    t7sign(x + 1.0, y + 0.72, 64, 'HOTEL', '#8d3b3b', '#ffe9a8', 6);
+    t7car(x + 0.45, y + 1.62, '#f5f5f5'); t7car(x + 1.55, y + 1.66, '#333a40');
+    tree(x + 0.14, y + 1.3, 0.55, 3); tree(x + 1.86, y + 1.3, 0.55, 5);
+  }
+};
+T7_DRAW[K.THEATER] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.32);
+  t7pad(x, y, 2, 2, '#8b8f95');
+  box(x + 1.0, y + 0.85, 0.86, 0.66, 24, '#5a3d6e');
+  box(x + 1.0, y + 0.85, 0.88, 0.68, 2, '#3b2749', 24);
+  // rounded art-deco crown
+  box(x + 1.0, y + 0.62, 0.5, 0.3, 34, '#6e4a86');
+  box(x + 1.0, y + 0.62, 0.52, 0.32, 1.6, '#f2c14e', 34);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 1.0, y + 0.85, 0.86, 0.66, ax, sg, 0.06, 0.94, 9, 12.5, '#2a1c33');
+    faceRect(x + 1.0, y + 0.62, 0.5, 0.3, ax, sg, 0.12, 0.88, 27, 33, '#f2c14e');
+    for (const u of [0.2, 0.4, 0.6, 0.8]) faceRect(x + 1.0, y + 0.85, 0.86, 0.66, ax, sg, u - 0.05, u + 0.05, 0, 6.5, '#f6d98a');
+  }
+  // marquee canopy
+  box(x + 1.0, y + 1.62, 0.62, 0.14, 2.2, '#c9303e', 8);
+  if (detail) {
+    t7sign(x + 1.0, y + 0.62, 30, 'CINEMA', '#2a1c33', '#ffe27a', 5.4);
+    const blink = Math.sin(time * 5) > 0;
+    for (let n = 0; n < 9; n++) { const [lx, ly] = P(x + 0.42 + n * 0.145, y + 1.76, 8); ctx.fillStyle = (n % 2 === 0) === blink ? '#fff4b0' : '#b88a2a'; ctx.beginPath(); ctx.arc(lx, ly, 1.1, 0, 7); ctx.fill(); }
+    t7sign(x + 1.0, y + 1.62, 9.2, 'NOW SHOWING', '#c9303e', '#fff', 3.8);
+  }
+};
+T7_DRAW[K.HARDWARE] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.18);
+  t7pad(x, y, 1, 1, '#a9a49a');
+  box(x + 0.5, y + 0.42, 0.4, 0.3, 13, '#d98a3a');
+  box(x + 0.5, y + 0.42, 0.42, 0.32, 1.8, '#f1ece2', 13);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.5, y + 0.42, 0.4, 0.3, ax, sg, 0.08, 0.5, 1, 8.5, '#b9dcf0');
+    faceRect(x + 0.5, y + 0.42, 0.4, 0.3, ax, sg, 0.62, 0.9, 0, 8, '#6b4a2c');
+  }
+  if (detail) {
+    t7sign(x + 0.5, y + 0.4, 17.5, 'HARDWARE', '#1f4e9a', '#fff', 4.2);
+    // lumber rack and paint buckets outside
+    box(x + 0.2, y + 0.84, 0.14, 0.06, 3, '#c9a26a'); box(x + 0.2, y + 0.84, 0.14, 0.06, 1, '#b58c55', 3);
+    box(x + 0.78, y + 0.84, 0.05, 0.05, 2.4, '#f4f4f4'); box(x + 0.88, y + 0.8, 0.05, 0.05, 2.4, '#3b7bd6');
+  }
+};
+
+T7_DRAW[K.PIZZA] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.16);
+  t7pad(x, y, 1, 1, '#b9b3a6');
+  box(x + 0.5, y + 0.44, 0.34, 0.28, 12, '#c8553d');
+  box(x + 0.5, y + 0.44, 0.36, 0.3, 1.4, '#f1e3c2', 12);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.5, y + 0.44, 0.34, 0.28, ax, sg, 0.08, 0.6, 1.5, 8, '#ffe2a8');
+    faceRect(x + 0.5, y + 0.44, 0.34, 0.28, ax, sg, 0.7, 0.86, 0, 7.5, '#3b6b4a');
+  }
+  t7stripes(x + 0.5, y + 0.44, 0.37, 0.31, 8.2, 10.2, ['#c0392b', '#f7f4ea'], 8);
+  if (detail) {
+    t7sign(x + 0.5, y + 0.42, 17.5, 'PIZZA', '#f7f4ea', '#1f6b3a', 5.2);
+    // pizza on the roof sign
+    const [px, py] = P(x + 0.22, y + 0.2, 16);
+    t7post(x + 0.22, y + 0.2, 0, 15, '#555', 1.2);
+    ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(px, py, 4.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c0392b'; for (const [a, b] of [[-1.6, -1], [1.5, 0.6], [0, 2]]) { ctx.beginPath(); ctx.arc(px + a, py + b, 0.9, 0, 7); ctx.fill(); }
+    // outdoor table
+    t7umbrella(x + 0.82, y + 0.8, '#2f8f4e');
+  }
+};
+T7_DRAW[K.MEXICAN] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.16);
+  t7pad(x, y, 1, 1, '#d9b98a', 0.05);
+  box(x + 0.48, y + 0.42, 0.34, 0.27, 11, '#f0a04b');
+  // terracotta tile roof
+  gableRoof(x + 0.48, y + 0.42, 0.38, 0.31, 11, 6, '#b5502f');
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.48, y + 0.42, 0.34, 0.27, ax, sg, 0.08, 0.36, 2, 7.5, '#3f7fbf');
+    faceRect(x + 0.48, y + 0.42, 0.34, 0.27, ax, sg, 0.46, 0.62, 0, 7.5, '#2f6b8f');
+    faceRect(x + 0.48, y + 0.42, 0.34, 0.27, ax, sg, 0.7, 0.92, 2, 7.5, '#3f7fbf');
+    faceRect(x + 0.48, y + 0.42, 0.34, 0.27, ax, sg, 0.0, 1.0, 8.2, 9.4, '#2f8f8a');
+  }
+  if (detail) {
+    t7sign(x + 0.48, y + 0.4, 20.5, 'TACOS', '#c0392b', '#ffe27a', 4.8);
+    // papel picado banner
+    for (let n = 0; n < 6; n++) { const [bx, by] = P(x + 0.1 + n * 0.15, y + 0.9, 9 - Math.sin(n) * 0.5); ctx.fillStyle = ['#e0533d', '#f2c14e', '#2f8f4e', '#e86fb0'][n % 4]; ctx.fillRect(bx - 2, by, 4, 3); }
+    // patio table and cactus
+    box(x + 0.82, y + 0.72, 0.06, 0.06, 2.6, '#f4f1e8');
+    cyl(x + 0.14, y + 0.8, 1.6, 7, '#3f8f4a');
+  }
+};
+T7_DRAW[K.STEAK] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.24);
+  t7pad(x, y, 2, 1, '#6f6a64');
+  box(x + 0.95, y + 0.44, 0.78, 0.32, 14, '#7a5238');
+  box(x + 0.95, y + 0.44, 0.8, 0.34, 2, '#3a2a22', 14);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.95, y + 0.44, 0.78, 0.32, ax, sg, 0.02, 0.98, 0, 5, '#9a8f80');
+    for (let n = 0; n < 6; n++) faceRect(x + 0.95, y + 0.44, 0.78, 0.32, ax, sg, 0.05 + n * 0.16, 0.15 + n * 0.16, 6.5, 11.5, '#ffcf7a');
+    faceRect(x + 0.95, y + 0.44, 0.78, 0.32, ax, sg, 0.44, 0.56, 0, 7, '#2a1c14');
+  }
+  // stone chimney
+  box(x + 1.55, y + 0.3, 0.07, 0.07, 8, '#8d867a', 16);
+  if (detail) {
+    t7sign(x + 0.95, y + 0.42, 20, 'STEAKHOUSE', '#2a1c14', '#f2c14e', 4.8);
+    t7car(x + 0.25, y + 0.86, '#333a40');
+    tree(x + 1.86, y + 0.84, 0.45, 2);
+  }
+};
+T7_DRAW[K.FAMILYREST] = (x, y, i, v, detail) => { // 2x1 with parking
+  castShadow(x, y, 2, 1, 0.24);
+  t7pad(x, y, 2, 1, '#7d8186');
+  if (detail) for (const px of [0.12, 0.36, 0.6]) t7line([[x + px, y + 0.66], [x + px, y + 0.94]], 'rgba(255,255,255,.7)', 0.9);
+  box(x + 1.3, y + 0.42, 0.56, 0.32, 13, '#efe0c4');
+  hippedRoof(x + 1.3, y + 0.42, 0.6, 0.36, 13, 6, '#8a3b3b');
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 1.3, y + 0.42, 0.56, 0.32, ax, sg, 0.06, 0.4, 2, 8.5, '#bfe0f2');
+    faceRect(x + 1.3, y + 0.42, 0.56, 0.32, ax, sg, 0.6, 0.94, 2, 8.5, '#bfe0f2');
+    faceRect(x + 1.3, y + 0.42, 0.56, 0.32, ax, sg, 0.45, 0.55, 0, 7.5, '#5a3a26');
+  }
+  box(x + 1.3, y + 0.78, 0.16, 0.05, 1, '#5a3a26', 8.5);
+  if (detail) {
+    t7sign(x + 1.3, y + 0.4, 23, 'FAMILY DINING', '#1f4e9a', '#fff', 4.2);
+    t7car(x + 0.24, y + 0.8, '#d7263d', 'y');
+    t7car(x + 0.48, y + 0.8, '#f5f5f5', 'y');
+    t7post(x + 0.1, y + 0.14, 0, 18, '#c5c9ce', 1.2);
+    t7sign(x + 0.1, y + 0.14, 20, 'EAT', '#d7263d', '#fff', 4.6);
+  }
+};
+
+T7_DRAW[K.FASTFOOD] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.24);
+  t7pad(x, y, 2, 1, '#6f7378');
+  // drive-thru lane stripe
+  if (detail) t7line([[x + 0.08, y + 0.9], [x + 1.92, y + 0.9]], '#e8c33a', 1.2);
+  box(x + 0.78, y + 0.42, 0.58, 0.3, 12, '#f3e6c8');
+  box(x + 0.78, y + 0.42, 0.62, 0.34, 2.4, '#d7263d', 12);
+  box(x + 0.78, y + 0.42, 0.5, 0.26, 1.2, '#f6c431', 14.4);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.78, y + 0.42, 0.58, 0.3, ax, sg, 0.08, 0.7, 2, 8.5, '#a9d8f2');
+    faceRect(x + 0.78, y + 0.42, 0.58, 0.3, ax, sg, 0.78, 0.92, 1.5, 6, '#ffe27a');
+  }
+  // drive-thru canopy on the right
+  box(x + 1.62, y + 0.5, 0.03, 0.03, 8, '#d9dde2');
+  box(x + 1.62, y + 0.5, 0.26, 0.2, 1.2, '#d7263d', 8);
+  if (detail) {
+    t7sign(x + 0.78, y + 0.4, 18.5, 'BURGERS', '#d7263d', '#ffe27a', 4.6);
+    // tall roadside sign
+    t7post(x + 1.86, y + 0.16, 0, 20, '#c5c9ce', 1.4);
+    t7sign(x + 1.86, y + 0.16, 21, '🍔', '#d7263d', '#fff', 7);
+    t7car(x + 1.62, y + 0.52, '#e63946');
+    t7car(x + 0.3, y + 0.78, '#2e86de');
+  }
+};
+
+// ---------- industry ----------
+T7_DRAW[K.LUMBER] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.24);
+  t7pad(x, y, 2, 1, '#b59a6e');
+  box(x + 0.62, y + 0.4, 0.5, 0.3, 13, '#9c7a52');
+  for (let s = -1; s <= 0; s++) gableRoof(x + 0.62 + s * 0.25 + 0.12, y + 0.4, 0.14, 0.32, 13, 5, '#6d6f73');
+  if (detail) windows(x + 0.62, y + 0.4, 0.5, 0.3, 2, 8, 1, 4, '#3c4f60');
+  // log stacks
+  const logs = (gx, gy) => { for (let r = 0; r < 3; r++) for (let n = 0; n < 3 - r; n++) { const [lx, ly] = P(gx + n * 0.07 + r * 0.035, gy, 1.6 + r * 2.6); ctx.fillStyle = '#c89a62'; ctx.beginPath(); ctx.arc(lx, ly, 1.7, 0, 7); ctx.fill(); ctx.fillStyle = '#e6c79a'; ctx.beginPath(); ctx.arc(lx, ly, 0.9, 0, 7); ctx.fill(); } };
+  box(x + 1.5, y + 0.36, 0.34, 0.1, 1, '#8a6840');
+  if (detail) { logs(x + 1.28, y + 0.46); logs(x + 1.3, y + 0.78); }
+  cyl(x + 1.12, y + 0.2, 2.2, 24, '#8d8478', 0, false); puff(x + 1.12, y + 0.2, 24, detail, 0.03);
+  if (detail) t7truck(x + 0.5, y + 0.84, '#3f6b3a');
+};
+T7_DRAW[K.BREWERY] = (x, y, i, v, detail) => { // 2x1
+  castShadow(x, y, 2, 1, 0.24);
+  t7pad(x, y, 2, 1, '#a8a39a');
+  box(x + 0.62, y + 0.46, 0.5, 0.34, 18, '#a8503a');
+  box(x + 0.62, y + 0.46, 0.52, 0.36, 1.6, '#6e3326', 18);
+  if (detail) { windows(x + 0.62, y + 0.46, 0.5, 0.34, 2, 14, 2, 4, '#f3d38a'); t7sign(x + 0.62, y + 0.44, 23, 'BREWERY', '#f3d38a', '#5a2a1e', 4.4); }
+  // stainless fermentation tanks
+  for (const [tx, ty, h] of [[1.36, 0.32, 20], [1.62, 0.36, 22], [1.5, 0.66, 18]]) {
+    cyl(x + tx, y + ty, 4.2, h, '#d7dde2', 0, false);
+    t7cone(x + tx, y + ty, 4.2, 3.5, h, '#c3cad0');
+  }
+  if (detail) t7truck(x + 0.4, y + 0.86, '#f2f4f7');
+};
+T7_DRAW[K.AUTOPLANT] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.34);
+  t7pad(x, y, 2, 2, '#8d9094');
+  box(x + 0.95, y + 0.62, 0.82, 0.48, 18, '#b9c3cc');
+  for (let s = 0; s < 4; s++) gableRoof(x + 0.34 + s * 0.41, y + 0.62, 0.2, 0.48, 18, 5, '#5f7f9c');
+  if (detail) windows(x + 0.95, y + 0.62, 0.82, 0.48, 3, 12, 1, 8, '#3c5872');
+  box(x + 0.3, y + 0.3, 0.16, 0.14, 12, '#d6dbe0');
+  if (detail) t7sign(x + 0.95, y + 0.62, 27, 'AUTO PLANT', '#1f3f6e', '#fff', 4.6);
+  // finished car storage rows
+  const cols = ['#d7263d', '#2e86de', '#f5f5f5', '#333a40', '#f4a300', '#2fa84f'];
+  for (let r = 0; r < 2; r++) for (let n = 0; n < 5; n++) t7car(x + 0.25 + n * 0.37, y + 1.4 + r * 0.32, cols[(n + r * 2 + v) % cols.length]);
+};
+T7_DRAW[K.RECYCLE] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.3);
+  t7pad(x, y, 2, 2, '#9a9d96');
+  box(x + 0.7, y + 0.55, 0.56, 0.4, 15, '#7fae8a');
+  gableRoof(x + 0.7, y + 0.55, 0.58, 0.42, 15, 6, '#4f7a5a');
+  if (detail) { windows(x + 0.7, y + 0.55, 0.56, 0.4, 2, 10, 1, 4, '#dff0e4'); t7sign(x + 0.7, y + 0.52, 25, '♻ RECYCLE', '#2f7d4f', '#fff', 4.4); }
+  // conveyor
+  hpoly([[x + 1.2, y + 0.7, 3], [x + 1.7, y + 0.36, 14], [x + 1.7, y + 0.5, 14], [x + 1.2, y + 0.84, 3]], '#4a4f55');
+  // sorted bales and bins
+  const bale = (gx, gy, col) => { box(gx, gy, 0.13, 0.1, 4, col); box(gx, gy, 0.13, 0.1, 4, shade(col, -0.1), 4); };
+  bale(x + 1.45, y + 1.25, '#3b7bd6'); bale(x + 1.75, y + 1.3, '#e0c040'); bale(x + 1.55, y + 1.55, '#5fb56a');
+  box(x + 0.32, y + 1.45, 0.2, 0.16, 6, '#3b7bd6'); box(x + 0.78, y + 1.5, 0.2, 0.16, 6, '#5fb56a');
+  if (detail) t7truck(x + 1.2, y + 1.82, '#2f7d4f');
+};
+T7_DRAW[K.DISTRIB] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.32);
+  t7pad(x, y, 2, 2, '#8a8e93');
+  box(x + 1.0, y + 0.62, 0.88, 0.5, 17, '#d8dde2');
+  box(x + 1.0, y + 0.62, 0.9, 0.52, 1.6, '#2d6fb5', 17);
+  box(x + 1.0, y + 0.62, 0.9, 0.52, 1.2, '#f28c28', 18.6);
+  if (detail) {
+    const [ax, sg] = frontFaces()[1];
+    for (let n = 0; n < 6; n++) { const u = 0.08 + n * 0.15; faceRect(x + 1.0, y + 0.62, 0.88, 0.5, ax, sg, u, u + 0.1, 0, 8, '#6d7882'); faceRect(x + 1.0, y + 0.62, 0.88, 0.5, ax, sg, u - 0.01, u + 0.11, 8, 9, '#f28c28'); }
+    t7sign(x + 1.0, y + 0.6, 23, 'DISTRIBUTION', '#2d6fb5', '#fff', 4.2);
+  }
+  // trailers at the docks and in the yard
+  for (let n = 0; n < 3; n++) t7truck(x + 0.35 + n * 0.6, y + 1.42, ['#f2f4f7', '#e8e2d0', '#d6dbe0'][n], 'y');
+  if (detail) for (let n = 0; n < 2; n++) t7truck(x + 0.55 + n * 0.7, y + 1.8, '#f2f4f7');
+};
+T7_DRAW[K.GRAIN] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.2);
+  t7pad(x, y, 1, 1, '#b7a77f');
+  // row of tall concrete silos + headhouse
+  for (const [sx, sy] of [[0.3, 0.34], [0.56, 0.3], [0.42, 0.58], [0.68, 0.54]]) {
+    cyl(x + sx, y + sy, 5.2, 30, '#d8d2c4', 0, false);
+    t7cone(x + sx, y + sy, 5.4, 3, 30, '#9aa0a6');
+  }
+  box(x + 0.5, y + 0.42, 0.24, 0.2, 40, '#cfc8b8');
+  box(x + 0.5, y + 0.42, 0.26, 0.22, 1.4, '#7a6a55', 40);
+  box(x + 0.22, y + 0.84, 0.16, 0.1, 7, '#a33a2e');
+  if (detail) { t7truck(x + 0.68, y + 0.86, '#3b7bd6'); }
+};
+T7_DRAW[K.STEEL] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.34);
+  t7pad(x, y, 2, 2, '#6f6a64');
+  box(x + 0.9, y + 0.95, 0.78, 0.5, 22, '#7d6a5c');
+  for (let s = -1; s <= 1; s++) gableRoof(x + 0.9 + s * 0.5, y + 0.95, 0.24, 0.5, 22, 7, '#55504b');
+  if (detail) windows(x + 0.9, y + 0.95, 0.78, 0.5, 3, 14, 2, 6, '#ffb347');
+  // blast furnace and stoves
+  cyl(x + 0.42, y + 0.42, 7, 40, '#5e5650');
+  cyl(x + 0.78, y + 0.3, 3.4, 34, '#6e655d'); cyl(x + 1.0, y + 0.3, 3.4, 34, '#6e655d');
+  cyl(x + 1.62, y + 0.42, 4, 62, '#7a6e64', 0, true);
+  puff(x + 1.62, y + 0.42, 62, detail, 0.12); puff(x + 0.42, y + 0.42, 40, detail, 0.06);
+  // glowing ladle / molten steel
+  if (detail) { const [gx, gy] = P(x + 1.5, y + 1.7, 3); const gl = 0.5 + 0.5 * Math.sin(time * 3); ctx.fillStyle = 'rgba(255,' + (120 + gl * 80 | 0) + ',40,' + (0.6 + gl * 0.3) + ')'; ctx.beginPath(); ctx.ellipse(gx, gy, 6, 3, 0, 0, 7); ctx.fill(); }
+  box(x + 0.4, y + 1.72, 0.26, 0.08, 3, '#8d939a'); box(x + 1.0, y + 1.78, 0.26, 0.08, 3, '#7d848b', 3);
+};
+T7_DRAW[K.DATA] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.3);
+  t7pad(x, y, 2, 2, '#8fbf7a', 0.03);
+  t7pad(x + 0.1, y + 0.1, 1.8, 1.8, '#a7aeb5', 0.0);
+  box(x + 0.95, y + 0.85, 0.74, 0.56, 16, '#e6eaee');
+  box(x + 0.95, y + 0.85, 0.76, 0.58, 1.4, '#3b6fb5', 16);
+  for (const [ax, sg] of frontFaces()) {
+    faceRect(x + 0.95, y + 0.85, 0.74, 0.56, ax, sg, 0.04, 0.96, 6, 9, '#2b4c6f');
+    faceRect(x + 0.95, y + 0.85, 0.74, 0.56, ax, sg, 0.42, 0.56, 0, 5, '#6fd3ff');
+  }
+  // rooftop cooling units with spinning fans
+  for (let n = 0; n < 4; n++) {
+    const gx = x + 0.5 + (n % 2) * 0.6, gy = y + 0.62 + Math.floor(n / 2) * 0.46;
+    box(gx, gy, 0.16, 0.12, 3, '#c3cad1', 17.4);
+    if (detail) { const [fx, fy] = P(gx, gy, 20.6); ctx.strokeStyle = '#4a5560'; ctx.lineWidth = 0.8; const a = time * 6 + n; ctx.beginPath(); ctx.moveTo(fx - Math.cos(a) * 3.5, fy - Math.sin(a) * 1.8); ctx.lineTo(fx + Math.cos(a) * 3.5, fy + Math.sin(a) * 1.8); ctx.stroke(); }
+  }
+  // backup generator yard
+  box(x + 1.72, y + 1.62, 0.16, 0.12, 5, '#6b7280');
+  if (detail) { t7sign(x + 0.95, y + 0.85, 21.5, 'DATA CENTER', '#1f3f6e', '#9fe3ff', 4); tree(x + 0.12, y + 1.86, 0.5, 2); tree(x + 1.88, y + 0.2, 0.5, 4); }
+};
+
+// ---------- housing ----------
+T7_DRAW[K.COTTAGE] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.12);
+  const wall = ['#f4efe2', '#f6e7c1', '#e7f0f6', '#f7dcd2'][v % 4], rf = ['#6b7f5a', '#8a5a3c', '#5b6b7a'][v % 3];
+  if (detail) gpoly(x, y, [[0.42, 0.7], [0.56, 0.7], [0.56, 0.99], [0.42, 0.99]], '#d8c9a8');
+  box(x + 0.48, y + 0.46, 0.2, 0.18, 8, wall);
+  gableRoof(x + 0.48, y + 0.46, 0.24, 0.22, 8, 9, rf);
+  const [ax, sg] = frontFaces()[1];
+  faceRect(x + 0.48, y + 0.46, 0.2, 0.18, ax, sg, 0.42, 0.58, 0, 5.4, ['#3b6fb5', '#b5452f', '#2f7d4f'][v % 3]);
+  if (detail) { faceRect(x + 0.48, y + 0.46, 0.2, 0.18, ax, sg, 0.14, 0.3, 3, 6.4, '#fdfbf5'); faceRect(x + 0.48, y + 0.46, 0.2, 0.18, ax, sg, 0.16, 0.28, 3.4, 6, '#9cc4e0'); faceRect(x + 0.48, y + 0.46, 0.2, 0.18, ax, sg, 0.7, 0.86, 3, 6.4, '#fdfbf5'); faceRect(x + 0.48, y + 0.46, 0.2, 0.18, ax, sg, 0.72, 0.84, 3.4, 6, '#9cc4e0'); }
+  box(x + 0.58, y + 0.4, 0.03, 0.03, 5, '#8d4a3a', 12);
+  if (detail) { // flower bed and picket fence
+    for (let n = 0; n < 4; n++) { const [fx, fy] = P(x + 0.14 + n * 0.08, y + 0.8); ctx.fillStyle = ['#f26ca7', '#ffd84a', '#fff', '#e0533d'][n]; ctx.beginPath(); ctx.arc(fx, fy - 1.5, 1.3, 0, 7); ctx.fill(); }
+    t7fenceRun(x + 0.04, y + 0.96, x + 0.36, y + 0.96, 3.2, '#fbfaf6', 4, false);
+    t7fenceRun(x + 0.62, y + 0.96, x + 0.96, y + 0.96, 3.2, '#fbfaf6', 4, false);
+    tree(x + 0.86, y + 0.2, 0.55, v);
+  }
+};
+T7_DRAW[K.RANCH] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.14);
+  const wall = ['#d9c3a0', '#c8b39a', '#e2d3b8', '#bfc7b0'][v % 4], rf = ['#6e5a4a', '#555b66', '#7a4b32'][v % 3];
+  if (detail) gpoly(x, y, [[0.66, 0.62], [0.9, 0.62], [0.9, 0.99], [0.66, 0.99]], '#b9b3a6');
+  box(x + 0.46, y + 0.42, 0.36, 0.2, 7.5, wall);
+  roof(x + 0.46, y + 0.42, 0.39, 0.23, 7.5, 5, rf);
+  box(x + 0.8, y + 0.5, 0.1, 0.14, 6.5, shade(wall, -0.06));
+  const [ax, sg] = frontFaces()[1];
+  faceRect(x + 0.46, y + 0.42, 0.36, 0.2, ax, sg, 0.3, 0.4, 0, 5.6, '#5a3a26');
+  if (detail) {
+    for (const u of [0.12, 0.56, 0.8]) { faceRect(x + 0.46, y + 0.42, 0.36, 0.2, ax, sg, u, u + 0.14, 2.4, 5.8, '#f7f4ec'); faceRect(x + 0.46, y + 0.42, 0.36, 0.2, ax, sg, u + 0.015, u + 0.125, 2.8, 5.4, '#9cc4e0'); }
+    faceRect(x + 0.8, y + 0.5, 0.1, 0.14, ax, sg, 0.12, 0.88, 0.4, 5.4, '#efe9dc');
+    for (let z = 1.2; z < 5.4; z += 1.3) faceRect(x + 0.8, y + 0.5, 0.1, 0.14, ax, sg, 0.12, 0.88, z, z + 0.25, '#b9b3a6');
+    t7car(x + 0.78, y + 0.8, ['#d7263d', '#2e86de', '#f5f5f5'][v % 3], 'y');
+    tree(x + 0.1, y + 0.18, 0.6, v + 1);
+  }
+};
+T7_DRAW[K.TWOSTORY] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.16);
+  const wall = ['#e8dcc4', '#cfdbe6', '#e6cfc0', '#d8e2cf'][v % 4], rf = ['#4a4f57', '#7a4b32', '#3f5f8a'][v % 3];
+  box(x + 0.5, y + 0.44, 0.28, 0.25, 19, wall);
+  gableRoof(x + 0.5, y + 0.44, 0.32, 0.29, 19, 10, rf);
+  box(x + 0.5, y + 0.74, 0.16, 0.06, 7, shade(wall, -0.04));
+  roof(x + 0.5, y + 0.74, 0.18, 0.08, 7, 3, rf);
+  const [ax, sg] = frontFaces()[1];
+  faceRect(x + 0.5, y + 0.44, 0.28, 0.25, ax, sg, 0.43, 0.57, 0, 6.4, ['#6b3f24', '#2f3e4e', '#7a2e2e'][v % 3]);
+  if (detail) {
+    for (const u of [0.2, 0.8]) for (const z of [2.5, 12]) { faceRect(x + 0.5, y + 0.44, 0.28, 0.25, ax, sg, u - 0.08, u + 0.08, z, z + 5, '#fbf8f0'); faceRect(x + 0.5, y + 0.44, 0.28, 0.25, ax, sg, u - 0.06, u + 0.06, z + 0.5, z + 4.5, '#8fb6d4'); }
+    faceRect(x + 0.5, y + 0.44, 0.28, 0.25, ax, sg, 0.44, 0.56, 12, 16.5, '#8fb6d4');
+    box(x + 0.66, y + 0.36, 0.035, 0.035, 6, '#8d4a3a', 24);
+    tree(x + 0.1, y + 0.84, 0.55, v);
+  }
+};
+T7_DRAW[K.TOWNHOUSE] = (x, y, i, v, detail) => { // 2x1 row of townhouses / duplex
+  castShadow(x, y, 2, 1, 0.22);
+  const cols = [['#b5654a', '#d9c3a0', '#9aa9b5', '#c98f6a'], ['#c9b79c', '#a9876b', '#b8735a', '#d4c4a0']];
+  const set = cols[v % 2];
+  for (let n = 0; n < 4; n++) {
+    const cx = x + 0.25 + n * 0.5;
+    box(cx, y + 0.44, 0.245, 0.26, 20, set[n]);
+    gableRoof(cx, y + 0.44, 0.25, 0.28, 20, 7, ['#4a4f57', '#5a3d2e'][n % 2]);
+    const [ax, sg] = frontFaces()[1];
+    faceRect(cx, y + 0.44, 0.245, 0.26, ax, sg, 0.38, 0.62, 0, 6.5, ['#2f3e4e', '#6b3f24', '#3b6fb5', '#7a2e2e'][n]);
+    if (detail) {
+      for (const u of [0.22, 0.78]) { faceRect(cx, y + 0.44, 0.245, 0.26, ax, sg, u - 0.09, u + 0.09, 2, 6, '#fbf8f0'); faceRect(cx, y + 0.44, 0.245, 0.26, ax, sg, u - 0.07, u + 0.07, 2.4, 5.6, '#8fb6d4'); }
+      for (const u of [0.22, 0.5, 0.78]) { faceRect(cx, y + 0.44, 0.245, 0.26, ax, sg, u - 0.07, u + 0.07, 11, 16.5, '#fbf8f0'); faceRect(cx, y + 0.44, 0.245, 0.26, ax, sg, u - 0.05, u + 0.05, 11.4, 16.1, '#8fb6d4'); }
+      const st = facePt(cx, y + 0.44, 0.245, 0.26, ax, sg, 0.5, 0); ctx.fillStyle = '#cfc8ba'; ctx.fillRect(st[0] - 3, st[1] - 1, 6, 2.4);
+    }
+  }
+  if (detail) gpoly(x, y, [[0.04, 0.8], [1.96, 0.8], [1.96, 0.96], [0.04, 0.96]], '#bdb7aa');
+};
+T7_DRAW[K.APARTMENT] = (x, y, i, v, detail) => {
+  castShadow(x, y, 1, 1, 0.2);
+  const col = ['#c8a27e', '#b98b72', '#cbbfa8'][v % 3];
+  box(x + 0.5, y + 0.46, 0.36, 0.32, 40, col);
+  box(x + 0.5, y + 0.46, 0.38, 0.34, 1.6, '#6e5a4a', 40);
+  for (const [ax, sg] of frontFaces()) for (let r = 0; r < 5; r++) for (const u of [0.16, 0.5, 0.84]) {
+    const z = 4 + r * 7.2;
+    faceRect(x + 0.5, y + 0.46, 0.36, 0.32, ax, sg, u - 0.09, u + 0.09, z, z + 4.4, (r + Math.round(u * 10) + v) % 4 === 0 ? '#ffe2a0' : '#5d86ad');
+    if (detail && ax === 'y') faceRect(x + 0.5, y + 0.46, 0.36, 0.32, ax, sg, u - 0.11, u + 0.11, z - 0.8, z, '#4a4f57');
+  }
+  const [ax, sg] = frontFaces()[1];
+  faceRect(x + 0.5, y + 0.46, 0.36, 0.32, ax, sg, 0.4, 0.6, 0, 5.5, '#2f3e4e');
+  box(x + 0.5, y + 0.82, 0.14, 0.05, 1, '#3b6b4a', 6);
+  if (detail) { box(x + 0.38, y + 0.38, 0.08, 0.07, 3, '#8a8f96', 41.6); tree(x + 0.1, y + 0.86, 0.5, v); }
+};
+T7_DRAW[K.MOBILE] = (x, y, i, v, detail) => { // 2x2 mobile home park
+  t7pad(x, y, 2, 2, '#8fbf6a', 0.03);
+  if (detail) t7line([[x + 0.06, y + 1.0], [x + 1.94, y + 1.0]], '#8d9094', 5);
+  const mh = (gx, gy, col, along) => {
+    if (along === 'x') { box(gx, gy, 0.3, 0.1, 6, col); box(gx, gy, 0.31, 0.11, 0.8, '#f4f1e8', 6); }
+    else { box(gx, gy, 0.1, 0.3, 6, col); box(gx, gy, 0.11, 0.31, 0.8, '#f4f1e8', 6); }
+    if (detail) {
+      const [ax, sg] = frontFaces()[1];
+      if (along === 'x') { for (const u of [0.15, 0.4, 0.68]) faceRect(gx, gy, 0.3, 0.1, ax, sg, u, u + 0.12, 2.4, 4.8, '#7fa7c9'); faceRect(gx, gy, 0.3, 0.1, ax, sg, 0.84, 0.92, 0.6, 5.2, '#5a4632'); }
+    }
+  };
+  const cols = ['#e8e2d0', '#cfe0ea', '#f1e3c2', '#dfe8d4'];
+  mh(x + 0.46, y + 0.4, cols[v % 4], 'x');
+  mh(x + 1.46, y + 0.42, cols[(v + 1) % 4], 'x');
+  mh(x + 0.46, y + 1.5, cols[(v + 2) % 4], 'x');
+  mh(x + 1.46, y + 1.52, cols[(v + 3) % 4], 'x');
+  if (detail) { t7car(x + 0.9, y + 0.72, '#d7263d'); t7car(x + 1.86, y + 1.2, '#2e86de', 'y'); tree(x + 0.08, y + 0.1, 0.5, 1); tree(x + 1.0, y + 1.9, 0.5, 3); }
+};
+T7_DRAW[K.APTCOMPLEX] = (x, y, i, v, detail) => { // 2x2 garden apartment complex
+  castShadow(x, y, 2, 2, 0.3);
+  t7pad(x, y, 2, 2, '#86b86a', 0.03);
+  const col = ['#c69a74', '#b58a6c', '#cdb392'][v % 3];
+  const wing = (cx, cy, fx, fy) => {
+    box(cx, cy, fx, fy, 28, col);
+    roof(cx, cy, fx + 0.03, fy + 0.03, 28, 5, '#5a4a40');
+    for (const [ax, sg] of frontFaces()) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const u = 0.12 + c * 0.24, z = 3.5 + r * 8.4;
+      faceRect(cx, cy, fx, fy, ax, sg, u, u + 0.12, z, z + 5, (r + c + v) % 5 === 0 ? '#ffe2a0' : '#5d86ad');
+    }
+  };
+  wing(x + 0.62, y + 0.5, 0.5, 0.3);
+  wing(x + 1.5, y + 1.0, 0.3, 0.62);
+  // courtyard pool and paths
+  poly([P(x + 0.42, y + 1.2), P(x + 0.98, y + 1.2), P(x + 0.98, y + 1.62), P(x + 0.42, y + 1.62)], '#e8e0cc');
+  poly([P(x + 0.48, y + 1.26), P(x + 0.92, y + 1.26), P(x + 0.92, y + 1.56), P(x + 0.48, y + 1.56)], '#3fb4e6');
+  if (detail) { const o = Math.sin(time * 2) * 0.04; t7line([[x + 0.56 + o, y + 1.4], [x + 0.8 + o, y + 1.4]], 'rgba(255,255,255,.7)', 0.9); t7umbrella(x + 0.36, y + 1.7, '#f2c14e'); tree(x + 1.1, y + 1.8, 0.55, v); tree(x + 1.86, y + 0.16, 0.5, v + 2); }
+};
+T7_DRAW[K.LUXURY] = (x, y, i, v, detail) => { // 2x2 luxury glass tower
+  castShadow(x, y, 2, 2, 0.45);
+  t7pad(x, y, 2, 2, '#d8d2c4', 0.03);
+  // podium with entrance and gold trim
+  box(x + 1.0, y + 1.0, 0.86, 0.86, 9, '#3a4148');
+  box(x + 1.0, y + 1.0, 0.88, 0.88, 1.2, '#d4af55', 9);
+  for (const [ax, sg] of frontFaces()) faceRect(x + 1.0, y + 1.0, 0.86, 0.86, ax, sg, 0.08, 0.92, 1, 7.5, '#9fd0ee');
+  // glass tower, stepped
+  const glass = '#6fa8d6';
+  box(x + 0.96, y + 0.92, 0.56, 0.52, 96, glass, 10.2);
+  box(x + 0.96, y + 0.92, 0.44, 0.42, 22, '#7fb4de', 106.2);
+  box(x + 0.96, y + 0.92, 0.3, 0.28, 12, '#8fc0e6', 128.2);
+  for (const [ax, sg] of frontFaces()) {
+    for (let r = 0; r < 16; r++) { const z = 12 + r * 5.8; faceRect(x + 0.96, y + 0.92, 0.56, 0.52, ax, sg, 0.03, 0.97, z, z + 0.7, '#d9ecfa'); }
+    for (const u of [0.25, 0.5, 0.75]) faceRect(x + 0.96, y + 0.92, 0.56, 0.52, ax, sg, u, u + 0.02, 10.2, 106, 'rgba(230,244,255,.55)');
+    for (let r = 0; r < 3; r++) faceRect(x + 0.96, y + 0.92, 0.44, 0.42, ax, sg, 0.05, 0.95, 109 + r * 6.5, 109.7 + r * 6.5, '#e6f2ff');
+    // balconies
+    if (detail) for (let r = 1; r < 16; r += 2) faceRect(x + 0.96, y + 0.92, 0.565, 0.525, ax, sg, 0.02, 0.98, 12.7 + r * 5.8, 13.6 + r * 5.8, 'rgba(255,255,255,.45)');
+  }
+  t7post(x + 0.96, y + 0.92, 140, 16, '#cfd6dc', 1.2);
+  if (Math.sin(time * 4) > 0) { const [lx, ly] = P(x + 0.96, y + 0.92, 156); ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.arc(lx, ly, 1.5, 0, 7); ctx.fill(); }
+  // rooftop pool on podium corner
+  poly([P(x + 1.52, y + 1.52), P(x + 1.84, y + 1.52), P(x + 1.84, y + 1.84), P(x + 1.52, y + 1.84)], '#3fb4e6');
+  if (detail) { tree(x + 0.16, y + 1.8, 0.5, 2); tree(x + 1.84, y + 0.16, 0.5, 6); }
+};
+
+// ---------- backyard pool ----------
+T7_DRAW[K.POOL] = (x, y, i, v, detail) => {
+  // deck / coping
+  t7pad(x, y, 1, 1, '#e9dfc8', 0.07);
+  t7pad(x, y, 1, 1, '#f4efe2', 0.13);
+  // water with depth gradient + shimmer
+  const w0 = P(x + 0.24, y + 0.22), w1 = P(x + 0.8, y + 0.74);
+  const g = ctx.createLinearGradient(w0[0], w0[1], w1[0], w1[1]);
+  g.addColorStop(0, '#2f9fe0'); g.addColorStop(1, '#1f7fc4');
+  poly([P(x + 0.22, y + 0.2), P(x + 0.8, y + 0.2), P(x + 0.8, y + 0.72), P(x + 0.22, y + 0.72)], '#f7f4ea');
+  poly([P(x + 0.25, y + 0.23), P(x + 0.77, y + 0.23), P(x + 0.77, y + 0.69), P(x + 0.25, y + 0.69)], '#1d6fa8');
+  ctx.save();
+  poly([P(x + 0.25, y + 0.23), P(x + 0.77, y + 0.23), P(x + 0.77, y + 0.69), P(x + 0.25, y + 0.69)], '#2a93d6');
+  ctx.restore();
+  poly([P(x + 0.34, y + 0.32), P(x + 0.77, y + 0.32), P(x + 0.77, y + 0.69), P(x + 0.34, y + 0.69)], g);
+  // steps in one corner
+  for (let n = 0; n < 3; n++) poly([P(x + 0.25, y + 0.23 + n * 0.05), P(x + 0.4 - n * 0.04, y + 0.23 + n * 0.05), P(x + 0.4 - n * 0.04, y + 0.27 + n * 0.05), P(x + 0.25, y + 0.27 + n * 0.05)], shade('#bfe6f7', -n * 0.08));
+  for (let n = 0; n < 3; n++) {
+    const o = Math.sin(time * 2.2 + n * 1.7 + v) * 0.05;
+    t7line([[x + 0.32 + o, y + 0.34 + n * 0.12], [x + 0.5 + o, y + 0.34 + n * 0.12]], 'rgba(255,255,255,.7)', 0.9);
+    t7line([[x + 0.55 - o, y + 0.4 + n * 0.1], [x + 0.7 - o, y + 0.4 + n * 0.1]], 'rgba(220,245,255,.55)', 0.8);
+  }
+  // diving board
+  box(x + 0.8, y + 0.3, 0.025, 0.025, 2.2, '#d9dde2');
+  hpoly([[x + 0.8, y + 0.27, 2.4], [x + 0.62, y + 0.27, 2.8], [x + 0.62, y + 0.33, 2.8], [x + 0.8, y + 0.33, 2.4]], '#f4f1e8');
+  // lounge chairs and umbrella on the deck
+  const lounge = (gx, gy, col) => { hpoly([[gx - 0.07, gy - 0.035, 1.4], [gx + 0.07, gy - 0.035, 1.4], [gx + 0.07, gy + 0.035, 1.4], [gx - 0.07, gy + 0.035, 1.4]], col); hpoly([[gx - 0.07, gy - 0.035, 1.4], [gx - 0.1, gy - 0.035, 3.6], [gx - 0.1, gy + 0.035, 3.6], [gx - 0.07, gy + 0.035, 1.4]], shade(col, -0.1)); };
+  lounge(x + 0.36, y + 0.82, '#f4f1e8');
+  lounge(x + 0.56, y + 0.82, '#f4f1e8');
+  t7umbrella(x + 0.8, y + 0.82, ['#e0533d', '#2e86de', '#f2c14e'][v % 3]);
+  // fence around the edge of the square, with a gate gap on the front side
+  const F = '#f7f5ee', e = 0.035;
+  t7fenceRun(x + e, y + e, x + 1 - e, y + e, 5, F, 4, detail);
+  t7fenceRun(x + e, y + e, x + e, y + 1 - e, 5, F, 4, detail);
+  t7fenceRun(x + 1 - e, y + e, x + 1 - e, y + 1 - e, 5, F, 4, detail);
+  t7fenceRun(x + e, y + 1 - e, x + 0.4, y + 1 - e, 5, F, 2, detail);
+  t7fenceRun(x + 0.58, y + 1 - e, x + 1 - e, y + 1 - e, 5, F, 2, detail);
+};
+
+// ---------- nuclear power plant ----------
+function t7hyper(cx, cy, rb, rt, h, col) {
+  const [bx, by] = P(cx, cy, 0);
+  const rw = rb * 0.78, hw = h * 0.72;
+  ctx.fillStyle = shade(col, -0.12);
+  ctx.beginPath();
+  ctx.moveTo(bx - rb, by);
+  ctx.quadraticCurveTo(bx - rw * 0.9, by - hw * 0.6, bx - rw, by - hw);
+  ctx.quadraticCurveTo(bx - rw * 1.02, by - h * 0.9, bx - rt, by - h);
+  ctx.lineTo(bx + rt, by - h);
+  ctx.quadraticCurveTo(bx + rw * 1.02, by - h * 0.9, bx + rw, by - hw);
+  ctx.quadraticCurveTo(bx + rw * 0.9, by - hw * 0.6, bx + rb, by);
+  ctx.closePath(); ctx.fill();
+  // shading on the right side
+  ctx.fillStyle = 'rgba(0,0,0,.10)';
+  ctx.beginPath(); ctx.moveTo(bx + rb * 0.35, by + rb * 0.1); ctx.quadraticCurveTo(bx + rw * 0.3, by - hw * 0.6, bx + rw * 0.35, by - hw); ctx.lineTo(bx + rt, by - h); ctx.quadraticCurveTo(bx + rw * 1.02, by - h * 0.9, bx + rw, by - hw); ctx.quadraticCurveTo(bx + rw * 0.9, by - hw * 0.6, bx + rb, by); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(col, -0.35); ctx.beginPath(); ctx.ellipse(bx, by - h, rt, rt * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = shade(col, 0.2); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(bx, by - h, rt, rt * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+}
+function t7steam(gx, gy, h, n, seed) {
+  for (let k = 0; k < n; k++) {
+    const f = (time * 0.22 + k / n + seed) % 1;
+    const [sx, sy] = P(gx + f * 0.35, gy - f * 0.15, h + f * 30);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * (1 - f) + 0.05) + ')';
+    ctx.beginPath(); ctx.ellipse(sx, sy, 4 + f * 11, 2.6 + f * 7, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+T7_DRAW[K.NUCLEAR] = (x, y, i, v, detail) => { // 2x2
+  castShadow(x, y, 2, 2, 0.4);
+  t7pad(x, y, 2, 2, '#b5b8b4', 0.03);
+  // turbine hall and switchyard
+  box(x + 0.62, y + 1.42, 0.46, 0.3, 15, '#c9d1d6');
+  box(x + 0.62, y + 1.42, 0.48, 0.32, 1.4, '#3b6fb5', 15);
+  if (detail) windows(x + 0.62, y + 1.42, 0.46, 0.3, 2, 10, 1, 4, '#5d86ad');
+  box(x + 1.5, y + 1.55, 0.26, 0.2, 6, '#8d959c');
+  if (detail) for (const px of [1.36, 1.5, 1.64]) t7post(x + px, y + 1.55, 6, 5, '#cfd3d8', 0.8);
+  // containment building with dome
+  cyl(x + 0.62, y + 0.7, 12, 24, '#e4e2dc');
+  t7dome(x + 0.62, y + 0.7, 12, 24, '#ecebe6');
+  if (detail) { const [dx, dy] = P(x + 0.62, y + 0.7, 24); ctx.strokeStyle = 'rgba(120,120,120,.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(dx, dy, 12, 6, 0, 0, Math.PI * 2); ctx.stroke(); }
+  // two hyperbolic cooling towers with animated steam
+  t7hyper(x + 1.42, y + 0.52, 12, 8.5, 50, '#d9d5cc');
+  t7hyper(x + 1.2, y + 1.02, 11, 8, 46, '#d2cec5');
+  t7steam(x + 1.42, y + 0.52, 50, 6, 0.1);
+  t7steam(x + 1.2, y + 1.02, 46, 6, 0.55);
+  // security fence around the site
+  const F = '#9aa1a8', e = 0.05;
+  t7fenceRun(x + e, y + e, x + 2 - e, y + e, 6, F, 6, detail);
+  t7fenceRun(x + e, y + e, x + e, y + 2 - e, 6, F, 6, detail);
+  t7fenceRun(x + 2 - e, y + e, x + 2 - e, y + 2 - e, 6, F, 6, detail);
+  t7fenceRun(x + e, y + 2 - e, x + 0.8, y + 2 - e, 6, F, 3, detail);
+  t7fenceRun(x + 1.2, y + 2 - e, x + 2 - e, y + 2 - e, 6, F, 3, detail);
+  if (detail) t7sign(x + 1.0, y + 1.95, 8, '☢', '#f2c14e', '#222', 6);
+};
+
+// ================= town7: shipping port + cargo ships =================
+const CONTCOL = ['#c0392b', '#2e6fb5', '#e08a2e', '#2f8f4e', '#d9c04a', '#8e44ad', '#b8bdc2', '#1f8f8f'];
+function portFrame(a) { // local frame: u along the quay (0..3), d inland depth (0 at water, 2 at back)
+  const x = a % N, y = (a / N) | 0, wd = portWaterDir(a) || [0, 1];
+  const [dx, dy] = wd;
+  const o = dx === 1 ? [x + 3, y] : dx === -1 ? [x, y + 2] : dy === 1 ? [x + 3, y + 3] : [x, y];
+  const U = dx !== 0 ? [0, -dy] : [dx, 0]; // rotate so U is consistent
+  const U2 = dx !== 0 ? [0, dx] : [-dy, 0];
+  const D = [-dx, -dy];
+  return { x, y, wd, o, U: U2, D, W: 3, H: 2 };
+}
+function portPt(f, u, d) { return [f.o[0] + f.U[0] * u + f.D[0] * d, f.o[1] + f.U[1] * u + f.D[1] * d]; }
+function portBox(f, u, d, eu, ed, h, col, z0 = 0) {
+  const [gx, gy] = portPt(f, u, d);
+  const ex = Math.abs(f.U[0]) * eu + Math.abs(f.D[0]) * ed, ey = Math.abs(f.U[1]) * eu + Math.abs(f.D[1]) * ed;
+  box(gx, gy, ex, ey, h, col, z0);
+}
+function portPoly(f, pts, col, z = 0) { poly(pts.map(([u, d]) => { const [gx, gy] = portPt(f, u, d); return P(gx, gy, z); }), col); }
+const portState = new Map(); // anchor -> { unload: 0..1 while a ship is docked, deliveries }
+function portShipsAt(a) { return ships.filter(s => s.port === a); }
+T7_DRAW[K.PORT] = (x, y, i, v, detail) => {
+  const f = portFrame(i);
+  const st = portState.get(i) || { unload: 0, deliveries: 0 };
+  castShadow(x, y, 3, 3, 0.2);
+  // concrete apron
+  portPoly(f, [[0.03, 0.0], [2.97, 0.0], [2.97, 2.0], [0.03, 2.0]], '#a9adb1');
+  // quay edge: darker concrete lip and bollards along the water
+  portPoly(f, [[0.03, 0.0], [2.97, 0.0], [2.97, 0.16], [0.03, 0.16]], '#8b8f94');
+  if (detail) for (let n = 0; n < 7; n++) { const [gx, gy] = portPt(f, 0.25 + n * 0.42, 0.08); cyl(gx, gy, 1.6, 2.6, '#2f3338'); }
+  // crane rails
+  t7line([ [...portPt(f, 0.1, 0.24), 0.2], [...portPt(f, 2.9, 0.24), 0.2] ], '#5d6166', 1.2);
+  t7line([ [...portPt(f, 0.1, 0.62), 0.2], [...portPt(f, 2.9, 0.62), 0.2] ], '#5d6166', 1.2);
+  // warehouse shed at the back
+  portBox(f, 0.78, 1.62, 0.66, 0.3, 14, '#c9d1d6');
+  portBox(f, 0.78, 1.62, 0.68, 0.32, 1.6, '#2d5f8a', 14);
+  if (detail) { const [gx, gy] = portPt(f, 0.78, 1.62); t7sign(gx, gy, 19, 'PORT', '#1f3f6e', '#fff', 5); }
+  // truck lane at the back right
+  portPoly(f, [[1.6, 1.3], [2.95, 1.3], [2.95, 1.95], [1.6, 1.95]], '#7d8186');
+  if (detail) { const [gx, gy] = portPt(f, 2.25, 1.66); t7truck(gx, gy, '#f2f4f7'); }
+  // stacked containers: rows grow while unloading
+  const extra = st.unload > 0.5 ? 1 : 0;
+  const stacks = [[1.62, 0.86, 2], [1.98, 0.86, 3], [2.34, 0.86, 1 + extra], [2.7, 0.86, 2], [1.62, 1.12, 1], [1.98, 1.12, 2 + extra], [2.34, 1.12, 2], [2.7, 1.12, 3]];
+  const order = stacks.map((s, n) => { const [gx, gy] = portPt(f, s[0], s[1]); return { s, n, dep: viewDepth(gx, gy), gx, gy }; }).sort((a, b) => a.dep - b.dep);
+  for (const { s, n, gx, gy } of order) {
+    const col = CONTCOL[(n * 3 + v) % CONTCOL.length];
+    for (let L = 0; L < s[2]; L++) {
+      portBox(f, s[0], s[1], 0.16, 0.075, 4.2, L % 2 ? shade(col, -0.08) : col, L * 4.2);
+      if (detail) { const [ax, sg] = frontFaces()[1]; const eu = Math.abs(f.U[0]) * 0.16 + Math.abs(f.D[0]) * 0.075, ed = Math.abs(f.U[1]) * 0.16 + Math.abs(f.D[1]) * 0.075; for (let q = 1; q < 5; q++) faceRect(gx, gy, eu, ed, ax, sg, q / 5 - 0.01, q / 5 + 0.01, L * 4.2 + 0.3, L * 4.2 + 3.9, 'rgba(0,0,0,.18)'); }
+    }
+  }
+  // gantry crane: legs, top beam, boom reaching out over the water, trolley + spreader
+  const ship = ships.find(s => s.port === i && s.state === 'docked');
+  const cu = ship ? ship.cu : 0.9 + 0.25 * Math.sin(time * 0.4);
+  const yel = '#e8b023', yelD = '#c4921a';
+  for (const d of [0.26, 0.6]) for (const du of [-0.2, 0.2]) { const [gx, gy] = portPt(f, cu + du, d); portBox(f, cu + du, d, 0.025, 0.025, 30, yel); }
+  portBox(f, cu, 0.43, 0.26, 0.2, 3, yel, 30);
+  // boom over the water (negative depth) and back reach
+  portBox(f, cu, -0.25, 0.05, 0.62, 2.2, yelD, 33);
+  // trolley position along boom: over ship when unloading, over dock otherwise
+  const tt = ship ? (0.5 + 0.5 * Math.sin(time * 1.3)) : 0.2;
+  const td = ship ? -0.62 + tt * 1.1 : 0.36;
+  portBox(f, cu, td, 0.06, 0.06, 2, '#3a3f45', 31);
+  const lift = ship ? 12 + 10 * Math.abs(Math.sin(time * 1.3)) : 24;
+  const [tx, ty] = portPt(f, cu, td);
+  t7post(tx, ty, lift + 3, 31 - lift - 3, '#333', 0.7);
+  if (ship) portBox(f, cu, td, 0.15, 0.07, 3.6, CONTCOL[(ship.deliveries + v) % CONTCOL.length], lift);
+  else portBox(f, cu, td, 0.12, 0.05, 1, '#3a3f45', lift);
+  if (detail) { const [gx, gy] = portPt(f, cu, 0.43); t7sign(gx, gy, 36.5, 'PORT', '#1f3f6e', '#fff', 3.6); }
+};
+
+let ships = [];
+function shipWaterAt(x, y) { return inb(x, y) && ground[idx(x, y)] === 1 && kind[idx(x, y)] === K.EMPTY; }
+function portList() { const out = []; for (let i = 0; i < N * N; i++) if (kind[i] === K.PORT) out.push(i); return out; }
+function portBerths(a) {
+  const wd = portWaterDir(a); if (!wd) return [];
+  const f = portFrame(a), out = [];
+  for (let u = 0.5; u < 3; u += 1) { const [gx, gy] = portPt(f, u, -0.5); const wx = Math.floor(gx), wy = Math.floor(gy); if (shipWaterAt(wx, wy)) out.push(idx(wx, wy)); }
+  return out;
+}
+function waterBFS(start, maxD) {
+  const prev = new Map(), dist = new Map();
+  const q = [start]; prev.set(start, -1); dist.set(start, 0);
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], cx = c % N, cy = (c / N) | 0;
+    if (dist.get(c) >= maxD) continue;
+    for (const [dx, dy] of DIRS4) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!shipWaterAt(nx, ny)) continue;
+      const j = idx(nx, ny);
+      if (prev.has(j)) continue;
+      prev.set(j, c); dist.set(j, dist.get(c) + 1); q.push(j);
+    }
+  }
+  return { prev, dist, tiles: q };
+}
+function pathFrom(prev, from, to) { const p = []; let c = to; while (c !== -1 && c !== undefined) { p.push(c); if (c === from) break; c = prev.get(c); } return p.reverse(); }
+function spawnShip(a) {
+  const berths = portBerths(a); if (!berths.length) return false;
+  const berth = berths[(berths.length / 2) | 0];
+  const { prev, dist, tiles } = waterBFS(berth, 40);
+  let far = tiles.filter(t => dist.get(t) >= 5);
+  if (!far.length) far = tiles.filter(t => dist.get(t) >= 2);
+  if (!far.length) return false;
+  far.sort((p, q) => dist.get(q) - dist.get(p));
+  const start = far[Math.min(far.length - 1, (Math.random() * Math.min(4, far.length)) | 0)];
+  const path = pathFrom(prev, berth, start).reverse(); // start ... berth
+  if (path.length < 2) return false;
+  ships.push({ port: a, path, seg: 0, t: 0, state: 'in', dir: [0, 1], timer: 0, cu: 0.9, deliveries: 0, col: ['#1f3f6e', '#7a2e2e', '#1f5f4a', '#2b2f36'][(Math.random() * 4) | 0], wait: 0 });
+  return true;
+}
+function shipTile(s) { return s.path[Math.min(s.seg, s.path.length - 1)]; }
+function updateShips(dt) {
+  const ports = portList();
+  for (const a of ports) if (!portState.has(a)) portState.set(a, { unload: 0, deliveries: 0 });
+  for (const a of [...portState.keys()]) if (kind[a] !== K.PORT) portState.delete(a);
+  ships = ships.filter(s => kind[s.port] === K.PORT && s.path.every(t => ground[t] === 1));
+  for (const a of ports) {
+    const mine = ships.filter(s => s.port === a);
+    if (mine.length) continue;
+    const st = portState.get(a);
+    st.spawnT = (st.spawnT || 0) + dt / 1000;
+    if (st.spawnT > 3) { st.spawnT = 0; spawnShip(a); }
+  }
+  const sf = G.speed ? [0, 1, 1.6, 2.2][G.speed] : 0;
+  for (const s of ships) {
+    const st = portState.get(s.port);
+    const step = (dt / 1000) * 0.9 * sf;
+    if (s.state === 'in' || s.state === 'out') {
+      s.t += step;
+      while (s.t >= 1) {
+        s.t -= 1; s.seg++;
+        if (s.state === 'in' && s.seg >= s.path.length - 1) { s.seg = s.path.length - 1; s.t = 0; s.state = 'docked'; s.timer = 0; break; }
+        if (s.state === 'out' && s.seg >= s.path.length - 1) { s.gone = true; break; }
+      }
+      if (s.gone) continue;
+    } else if (s.state === 'docked') {
+      s.timer += (dt / 1000) * (sf || 0);
+      const dur = 14;
+      if (st) st.unload = Math.min(1, s.timer / dur);
+      if (s.timer >= dur) {
+        s.deliveries++; if (st) { st.deliveries++; st.unload = 0; }
+        s.state = 'out'; s.path = s.path.slice().reverse(); s.seg = 0; s.t = 0;
+        portTruck(s.port);
+      }
+    }
+    // heading from path direction
+    const c = shipTile(s), nx = s.path[Math.min(s.seg + 1, s.path.length - 1)];
+    if (nx !== c) s.dir = [(nx % N) - (c % N), ((nx / N) | 0) - ((c / N) | 0)];
+    else if (s.seg > 0) { const p = s.path[s.seg - 1]; s.dir = [(c % N) - (p % N), ((c / N) | 0) - ((p / N) | 0)]; }
+    if (s.state === 'docked') { const wd = portWaterDir(s.port); if (wd) s.dir = wd[0] !== 0 ? [0, 1] : [1, 0]; }
+  }
+  ships = ships.filter(s => !s.gone);
+  for (const a of ports) { const st = portState.get(a); if (st && !ships.some(s => s.port === a && s.state === 'docked')) st.unload = 0; }
+}
+function portTruck(a) { // a delivery truck leaves the port on a connected road
+  const tiles = buildingTiles(a);
+  const roads = [];
+  for (const j of tiles) { const x = j % N, y = (j / N) | 0; for (const [dx, dy] of DIRS4) if (roadAt(x + dx, y + dy)) roads.push(idx(x + dx, y + dy)); }
+  if (!roads.length || cars.length > 280) return;
+  const r = roads[(Math.random() * roads.length) | 0], x = r % N, y = (r / N) | 0;
+  const dirs = DIRS4.filter(([dx, dy]) => roadAt(x + dx, y + dy));
+  const [dx, dy] = dirs.length ? dirs[(Math.random() * dirs.length) | 0] : [1, 0];
+  cars.push({ x, y, dx, dy, t: 0.1, sp: 0.8, lane: 0, col: CONTCOL[(Math.random() * CONTCOL.length) | 0], big: true, type: 'truck', port: true });
+}
+function shipPos(s) {
+  const c = shipTile(s), nx = s.path[Math.min(s.seg + 1, s.path.length - 1)];
+  const cx = c % N, cy = (c / N) | 0, nxp = nx % N, nyp = (nx / N) | 0;
+  let gx = cx + 0.5 + (nxp - cx) * s.t, gy = cy + 0.5 + (nyp - cy) * s.t;
+  if (s.state === 'docked') { // pull alongside the quay
+    const wd = portWaterDir(s.port);
+    if (wd) { gx += wd[0] * 0.22; gy += wd[1] * 0.22; }
+  }
+  return { gx, gy };
+}
+function shipFrontTile(s) {
+  const { gx, gy } = shipPos(s);
+  const L = 1.05, dx = s.dir[0], dy = s.dir[1];
+  let best = -1, bd = -Infinity;
+  for (const f of [-L, 0, L]) {
+    const tx = clamp(Math.floor(gx + dx * f), 0, N - 1), ty = clamp(Math.floor(gy + dy * f), 0, N - 1);
+    const dep = viewDepth(tx, ty);
+    if (dep > bd) { bd = dep; best = idx(tx, ty); }
+  }
+  return best;
+}
+function drawShip(s) {
+  const { gx, gy } = shipPos(s);
+  const [dx, dy] = s.dir, px = -dy, py = dx;
+  const bob = Math.sin(time * 1.6 + s.port) * 0.4;
+  const at = (f, sd) => [gx + dx * f + px * sd, gy + dy * f + py * sd];
+  const ext = (fl, fw) => [Math.abs(dx) * fl + Math.abs(px) * fw, Math.abs(dy) * fl + Math.abs(py) * fw];
+  const L = 1.0, Wd = 0.24;
+  // wake
+  if (s.state !== 'docked') {
+    const wT = P(...at(-L * 0.95, 0), 0.1), wL = P(...at(-L * 1.7, Wd * 2.2), 0.1), wR = P(...at(-L * 1.7, -Wd * 2.2), 0.1);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(wL[0], wL[1]); ctx.lineTo(wT[0], wT[1]); ctx.lineTo(wR[0], wR[1]); ctx.stroke();
+  }
+  const hull = s.col, deck = '#7a3b2e';
+  const bow = P(...at(L * 1.08, 0), 4 + bob);
+  const fL = P(...at(L * 0.78, Wd), 4 + bob), fR = P(...at(L * 0.78, -Wd), 4 + bob);
+  const bL = P(...at(-L * 0.96, Wd), 4 + bob), bR = P(...at(-L * 0.96, -Wd), 4 + bob);
+  const bow0 = P(...at(L * 1.02, 0), 0.2), bL0 = P(...at(-L * 0.94, Wd), 0.2), bR0 = P(...at(-L * 0.94, -Wd), 0.2);
+  poly([bow0, bL0, bL, bow], '#8e2b22');
+  poly([bow0, bR0, bR, bow], '#7a241d');
+  poly([bow, fL, bL, bR, fR], deck);
+  // hull stripe
+  poly([bL, bR, P(...at(-L * 0.96, -Wd), 1.6), P(...at(-L * 0.96, Wd), 1.6)], 'rgba(0,0,0,.0)');
+  // container stacks on deck
+  const cols = 6;
+  for (let c = 0; c < cols; c++) {
+    const f = L * 0.62 - c * (L * 1.25 / cols);
+    const tiers = 2 + ((c + s.port) % 2);
+    for (let sd = -1; sd <= 1; sd += 2) for (let t = 0; t < tiers; t++) {
+      const [a, b] = at(f, sd * Wd * 0.46);
+      const [ex, ey] = ext(L * 0.1, Wd * 0.4);
+      box(a, b, ex, ey, 2.6, CONTCOL[(c * 2 + (sd > 0 ? 1 : 0) + t + s.port) % CONTCOL.length], 4 + bob + t * 2.6);
+    }
+  }
+  // stern superstructure with bridge windows and funnel
+  {
+    const [a, b] = at(-L * 0.8, 0); const [ex, ey] = ext(L * 0.12, Wd * 0.86);
+    box(a, b, ex, ey, 11, '#f4f4f0', 4 + bob);
+    box(a, b, ex * 1.05, ey * 1.05, 1.2, '#2b4c6f', 12.5 + bob);
+    const [fa, fb] = at(-L * 0.9, 0); const [fx, fy] = ext(0.05, 0.05);
+    box(fa, fb, fx, fy, 4, '#c0392b', 15 + bob);
+  }
+}
+
 // ================= town5: Mayor's Mansion, Crops, Airport =================
 function hippedRoof(cx, cy, fx, fy, z0, rh, col, ridge) {
   // ridge along x, shortened by `ridge` at each end
@@ -2581,7 +3608,7 @@ function drawPark(x, y, i, detail) {
 }
 function overlayColor(i) {
   const a = anchorOf(i), k = kind[a];
-  if (overlayMode === 'power') { if (isConsumer(k)) return powered[a] ? 'rgba(255,215,0,.55)' : 'rgba(220,40,40,.6)'; if (k === K.POWER || k === K.WIND) return 'rgba(40,120,255,.6)'; if (CIVIC_USE[k]) return 'rgba(255,215,0,.22)'; return null; }
+  if (overlayMode === 'power') { if (isConsumer(k)) return powered[a] ? 'rgba(255,215,0,.55)' : 'rgba(220,40,40,.6)'; if (k === K.POWER || k === K.WIND || k === K.NUCLEAR) return 'rgba(40,120,255,.6)'; if (CIVIC_USE[k]) return 'rgba(255,215,0,.22)'; return null; }
   if (overlayMode === 'land') { const v = land[i] / 100; return `hsla(${v * 130},85%,50%,.55)`; }
   if (overlayMode === 'poll') { const v = poll[i] / 100; return v > 0.02 ? `rgba(110,70,30,${0.15 + v * 0.65})` : null; }
   if (overlayMode === 'traffic') {
@@ -3184,6 +4211,7 @@ function draw(dt) {
       if (pickSet && pickSet.has(i)) diamond(x, y, 'rgba(255,200,0,.6)');
       // boats cruise on water UNDER bridges
       const bts = boatMap.get(i); if (bts) for (const bt of bts) drawBoat(bt);
+      if (ships.length && z >= 0.45) for (const sp of ships) if (shipFrontTile(sp) === i) drawShip(sp);
       if (k === K.ROAD || k === K.XWALK) drawRoad(x, y, i, detail);
       else if (k === K.BRIDGE) drawBridge(x, y, i, detail);
       else if (k === K.DOCK) drawDock(x, y, i, detail);
@@ -3259,10 +4287,13 @@ function drawMini() {
     if (k === K.ROAD || k === K.BRIDGE || k === K.XWALK) c = '#555';
     else if (k === K.PATH) c = '#e3cfa3';
     else if (k === K.DOCK || k === K.RAMP) c = '#c9a06a';
-    else if (k === K.R) c = level[a] ? '#3fbf55' : '#a8dc8c';
-    else if (k === K.C || k === K.OFFICE || k === K.MALL || k === K.DEALER || k === K.TAXI || k === K.GAS || k === K.EV || k === K.WATERPARK) c = (k === K.C && !level[a]) ? '#a6cdf5' : '#2d8ee6';
+    else if (k === K.R || isHome(k)) c = '#3fbf55';
+    else if (k === K.POOL) c = '#3fb4e6';
+    else if (k === K.PORT) c = '#c0392b';
+    else if (k === K.NUCLEAR) c = '#9fd0ee';
+    else if (isCom(k) || k === K.OFFICE) c = (k === K.C && !level[a]) ? '#a6cdf5' : '#2d8ee6';
     else if (k === K.FARM) c = '#b5c84a';
-    else if (k === K.I || k === K.WAREHOUSE || k === K.FACTORY) c = (k === K.I && !level[a]) ? '#f3dd8e' : '#e0ac10';
+    else if (isInd(k)) c = (k === K.I && !level[a]) ? '#f3dd8e' : '#e0ac10';
     else if (k === K.PARK || k === K.PICNIC) c = '#5cd35c';
     else if (k === K.HILL) c = '#6aa84f';
     else if (k === K.WALL) c = '#b8b0a0';
@@ -3310,6 +4341,7 @@ function frame(t) {
   if (keys.size) clampCam();
   updateCars(dt);
   updateBoats(dt);
+  updateShips(dt);
   updateWalkers(dt);
   draw(dt);
   if (t - miniLast > 120) { miniLast = t; drawMiniView(); }
@@ -3384,6 +4416,7 @@ function moveCheck(from, x, y) {
     return { ok: true };
   }
   if (fk === K.GATE && kind[j0] === K.ROAD && ground[j0] !== 1) return { ok: true }; // a gate may be moved onto a street
+  if (fk === K.POOL && ground[j0] !== 1 && (kind[j0] === K.EMPTY || oldSet.has(j0)) && !homeNextTo(x, y, oldSet)) return { ok: false, why: 'A Backyard pool must go on an open square right next to a house.' };
   if (fk === K.XWALK && ground[j0] === 1) return { ok: false, why: 'Crosswalks stay on dry land.' };
   if (fk === K.BRIDGE) {
     if (ground[j0] !== 1) return { ok: false, why: 'Bridges must go on water tiles.' };
@@ -3398,6 +4431,8 @@ function moveCheck(from, x, y) {
     if (water) return { ok: false, why: 'That is water. Pick dry, open land.' };
     if (!fk && trees[j]) return { ok: false, why: 'There are already trees there. Pick open land.' };
   }
+  if (fk === K.PORT && !footprintTouchesWater(x, y, dm)) return { ok: false, why: 'The Shipping port must sit on land right next to the water.' };
+  if (LAND_NEED[fk] && land[j0] < LAND_NEED[fk]) return { ok: false, why: KNAME[fk] + ' needs land value ' + LAND_NEED[fk] + '+ (now ' + Math.round(land[j0]) + ').' };
   return { ok: true };
 }
 function updateMoveBar() {
@@ -3469,7 +4504,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || $('modal').style.display === 'flex') { if (e.key === 'Escape') closeModal(); return; }
   const k = e.key.toLowerCase();
   if (k === ' ') { spaceDown = true; cv.classList.add('pan'); e.preventDefault(); return; }
-  if (k === 'escape') { drag = null; hideInfo(); if (picked >= 0) { picked = -1; updateMoveBar(); } return; }
+  if (k === 'escape') { drag = null; hideInfo(); if (flyGroup) closeFly(); if (picked >= 0) { picked = -1; updateMoveBar(); } return; }
   if (k === 'o') return rotateView();
   if (k === '+' || k === '=') return zoomAt(W / 2, H / 2, 1.25);
   if (k === '-' || k === '_') return zoomAt(W / 2, H / 2, 0.8);
@@ -3481,28 +4516,43 @@ addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k)
 addEventListener('blur', () => keys.clear());
 
 // ================= UI =================
-function buildTools() {
-  const el = $('tools'); el.innerHTML = '';
-  for (const t of TOOLS) {
-    const b = document.createElement('button'); b.className = 'tool'; b.dataset.id = t.id;
+function toolButton(t) {
+    const b = document.createElement('button'); b.className = 'tool' + (t.group ? ' grp' : ''); b.dataset.id = t.id;
     b.title = t.tip + (t.key ? ` (key: ${t.key.toUpperCase()})` : '');
     b.innerHTML = `${t.w ? `<span class="sz">${t.w}×${t.h}</span>` : t.size > 1 ? `<span class="sz">${t.size}×${t.size}</span>` : ''}<span class="ic">${t.icon}</span>${t.name}${t.cost ? `<span class="pr">$${fmt(t.cost)}</span>` : ''}`;
-    b.onclick = () => selectTool(t);
-    el.appendChild(b);
-  }
+    b.onclick = () => t.group ? toggleFly(t.group) : selectTool(t);
+    return b;
+}
+function buildTools() {
+  const el = $('tools'); el.innerHTML = '';
+  for (const t of TOOLS) if (!t.grp) el.appendChild(toolButton(t));
   refreshTools();
 }
+let flyGroup = null;
+const GROUP_NAME = { homes: 'More homes', shops: 'More shops', ind: 'More industry' };
+function toggleFly(g) {
+  if (flyGroup === g) return closeFly();
+  flyGroup = g;
+  const f = $('fly'); f.innerHTML = '';
+  const hd = document.createElement('div'); hd.className = 'flyhd'; hd.textContent = GROUP_NAME[g]; f.appendChild(hd);
+  for (const t of TOOLS) if (t.grp === g) f.appendChild(toolButton(t));
+  f.classList.add('open');
+  refreshTools();
+}
+function closeFly() { flyGroup = null; $('fly').classList.remove('open'); refreshTools(); }
+document.addEventListener('pointerdown', (e) => { if (flyGroup && !e.target.closest('#fly') && !e.target.closest('.tool.grp')) closeFly(); }, true);
 function refreshTools() {
-  for (const b of $('tools').children) {
+  for (const b of [...$('tools').children, ...$('fly').children]) {
     const t = TOOLS.find((x) => x.id === b.dataset.id);
-    b.classList.toggle('sel', t === tool);
+    if (!t) continue;
+    b.classList.toggle('sel', t === tool || (!!t.group && (t.group === flyGroup || tool.grp === t.group)));
     b.classList.toggle('lock', !!(t.unlock && G && G.best < t.unlock));
   }
 }
 function selectTool(t) {
   if (t.unlock && G.best < t.unlock) toast(`🔒 ${t.name} opens when your town reaches ${fmt(t.unlock)} people.`);
   if (t.id !== 'pan' && picked >= 0) { picked = -1; toast('Move cancelled.'); }
-  tool = t; refreshTools(); cv.classList.toggle('pan', t.id === 'pan'); updateMoveBar();
+  tool = t; if (flyGroup) closeFly(); refreshTools(); cv.classList.toggle('pan', t.id === 'pan'); updateMoveBar();
   if (t.tip && matchMedia('(hover:none)').matches) toast(t.tip, 2200);
 }
 function setSpeed(s) { G.speed = s; for (const b of $('speeds').children) b.classList.toggle('on', +b.dataset.s === s); }
@@ -3586,6 +4636,44 @@ function widenTile(i) {
   showInfo(i);
   toast('🛣️ Widened to ' + laneName(i) + '.');
 }
+
+const T7_INFO = {
+  [K.GROCERY]: '2×1 Commercial · grocery store', [K.DINER]: 'Commercial · roadside diner · small nearby land-value boost', [K.COFFEE]: 'Commercial · coffee shop and bakery with patio · gently raises nearby land value', [K.BANK]: '2×1 Commercial · bank · raises nearby land value',
+  [K.HOTEL]: '2×2 Commercial · hotel · raises nearby land value', [K.THEATER]: '2×2 Commercial · movie theater · raises nearby land value', [K.HARDWARE]: 'Commercial · hardware store', [K.FASTFOOD]: '2×1 Commercial · fast food drive-thru · small nearby land-value boost', [K.PIZZA]: 'Commercial · pizza place · small nearby land-value boost', [K.MEXICAN]: 'Commercial · Mexican restaurant · small nearby land-value boost', [K.STEAK]: '2×1 Commercial · steakhouse · nearby land-value boost', [K.FAMILYREST]: '2×1 Commercial · family restaurant with parking · nearby land-value boost',
+  [K.LUMBER]: '2×1 Industry · lumber mill · some pollution', [K.BREWERY]: '2×1 Industry · brewery · low pollution', [K.AUTOPLANT]: '2×2 Industry · auto plant · medium pollution', [K.RECYCLE]: '2×2 Industry · recycling center · low pollution',
+  [K.DISTRIB]: '2×2 Industry · distribution center · low pollution', [K.GRAIN]: 'Industry · grain elevator · low pollution', [K.STEEL]: '2×2 Heavy industry · steel mill · high pollution', [K.DATA]: '2×2 Industry · tech data center · very low pollution · uses lots of power',
+  [K.PORT]: 'port', [K.POOL]: 'pool', [K.NUCLEAR]: 'nuclear',
+  [K.COTTAGE]: 'Starter cottage', [K.RANCH]: 'Single-story ranch house', [K.TWOSTORY]: 'Two-story family home', [K.TOWNHOUSE]: '2×1 row of townhouses', [K.APARTMENT]: 'Mid-rise apartment building', [K.MOBILE]: '2×2 mobile home park', [K.APTCOMPLEX]: '2×2 garden apartment complex', [K.LUXURY]: '2×2 luxury glass tower',
+};
+function t7Info(k, i) {
+  const yes = (b, good, bad) => '<span class="' + (b ? 'ok' : 'bad') + '">' + (b ? '✓ ' + good : '✗ ' + bad) + '</span>';
+  const grid = powerGrid.used + '/' + powerGrid.supply;
+  const pw = '<div>' + yes(powered[i], 'Powered (town grid ' + grid + ')', 'Town needs more power (' + grid + ' — build a Wind Turbine, Power Plant or Nuclear plant anywhere)') + '</div><div style="font-size:13px;color:#6b7680">Uses ' + buildingPowerUse(k, level[i]) + ' power</div>';
+  const rd = '<div>' + yes(hasRoadAcc(i), 'Near a road', 'Needs a road within 2 tiles') + '</div>';
+  if (k === K.NUCLEAR) return '<div>+' + POWER_OUT[k] + ' town-wide power · powers the whole town from anywhere · no air pollution · lowers land value nearby</div><div>Town grid: ' + grid + ' · upkeep $' + UPKEEP[k] + '/month</div>';
+  if (k === K.POOL) {
+    const x = i % N, y = (i / N) | 0;
+    return '<div>Fenced backyard swimming pool · raises land value and happiness for the neighboring home · no power · no upkeep</div><div>' + yes(homeNextTo(x, y), 'Next to a house', 'Not next to a house') + '</div>';
+  }
+  if (k === K.PORT) {
+    const st = portState.get(i) || { deliveries: 0 };
+    const docked = ships.filter(s => s.port === i && s.state === 'docked').length, coming = ships.filter(s => s.port === i && s.state !== 'docked').length;
+    const working = powered[i] && hasRoadAcc(i);
+    return '<div>3×2 Shipping port · ' + CAP[K.PORT][0] + ' industrial jobs · cargo ships bring in products · some pollution</div>' + pw + rd +
+      '<div>🚢 Ships: ' + (docked ? 'a cargo ship is docked and unloading' : coming ? 'a cargo ship is on its way' : 'waiting for the next cargo ship') + ' · 📦 Deliveries unloaded: ' + (st.deliveries || 0) + '</div>' +
+      '<div>' + (working ? '✓ Working: +$400/month and boosts shop & industry demand' : '✗ Not working until it has power and a road nearby') + '</div>';
+  }
+  if (isHome(k)) {
+    const ppl = housingPop(k, i), full = powered[i] && hasRoadAcc(i);
+    let h = '<div>' + T7_INFO[k] + ' · ' + fmt(full ? ppl : 0) + ' residents' + (full ? '' : ' (empty until powered and near a road)') + '</div>' + pw + rd;
+    if (LAND_NEED[k]) h += '<div style="font-size:13px;color:#6b7680">Needs land value ' + LAND_NEED[k] + '+ to build here</div>';
+    if (k === K.LUXURY || k === K.APTCOMPLEX || k === K.APARTMENT) h += '<div style="font-size:13px;color:#6b7680">Houses more people when land value is high</div>';
+    return h;
+  }
+  const jobs = CAP[k][0];
+  return '<div>' + T7_INFO[k] + ' · ' + fmt(jobs) + (isCom(k) ? ' shop' : ' industrial') + ' jobs · no upkeep</div>' + pw + rd;
+}
+
 function showInfo(i, quiet) {
   i = anchorOf(i);
   selected = i;
@@ -3659,6 +4747,7 @@ function showInfo(i, quiet) {
   else if (k === K.PATH) h += `<div>Straight walking path for people · runs in one direction · raises land value nearby a little · no upkeep · cars don't drive here</div>`;
   else if (k === K.DOCK) h += `<div>Waterfront pier · raises nearby land value &amp; launches sailboats · upkeep $${UPKEEP[k]}/month</div>`;
   else if (k === K.RAMP) h += `<div>Boat launch · raises nearby land value &amp; launches motorboats · upkeep $${UPKEEP[k]}/month</div>`;
+  else if (T7_INFO[k]) h += t7Info(k, i);
   else if (POWER_OUT[k]) h += `<div>+${POWER_OUT[k]} town-wide power · powers the whole town from anywhere${k === K.POWER ? ' · pollutes nearby' : ' · clean'}</div><div>Town grid: ${powerGrid.used} used / ${powerGrid.supply} supply · upkeep $${UPKEEP[k]}/month</div>`;
   else if (RADIUS[k]) h += `<div>Reaches ${RADIUS[k]} tiles · upkeep $${UPKEEP[k]}/month${CIVIC_USE[k] ? ` · uses ${CIVIC_USE[k]} power` : ''}</div>`;
   else if (k === K.PARK) h += `<div>Raises land value nearby, soaks up pollution</div>`;
